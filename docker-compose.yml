@@ -1,0 +1,66 @@
+# Local AI Agent: three containers that together form a private, offline RAG agent.
+#
+#   ollama  - runs the language model and the embedding model (on the NVIDIA GPU)
+#   qdrant  - vector database that stores the "meaning" of your documents
+#   agent   - our own Python app (FastAPI): ingestion, retrieval, answers, web chat
+#
+# Start everything:   docker compose up -d --build
+# Stop everything:    docker compose down          (data in volumes is kept)
+# Ports are bound to 127.0.0.1, so nothing is reachable from other machines on the network.
+
+name: local-ai-agent
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama          # downloaded models survive restarts
+    environment:
+      - OLLAMA_KEEP_ALIVE=10m                # keep a model in GPU memory for 10 min after use
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia                 # pass the NVIDIA GPU into the container
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "127.0.0.1:6333:6333"                # REST API + web dashboard at /dashboard
+    volumes:
+      - qdrant_data:/qdrant/storage          # vectors survive restarts
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    ports:
+      - "127.0.0.1:8000:8000"                # web chat at http://localhost:8000
+    environment:
+      # Inside the compose network, containers reach each other by service name.
+      - OLLAMA_URL=http://ollama:11434
+      - QDRANT_URL=http://qdrant:6333
+      - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b}
+      - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data                         # your documents live on your disk, not in the image
+    depends_on:
+      ollama:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
+  qdrant_data:

@@ -1,0 +1,21 @@
+# Local settings
+.env
+
+# Your private documents never go to GitHub
+data/*
+!data/.gitkeep
+!data/inbox/
+data/inbox/*
+!data/inbox/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

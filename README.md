@@ -1,0 +1,82 @@
+# Local AI Agent
+
+A private AI assistant that runs entirely on your own computer. You feed it your
+documents, code, notes and web pages, and it answers questions about them, in Serbian
+or English, with links to the sources it used. No cloud AI service is involved and no
+data leaves the machine.
+
+> **Status:** early development. Skeleton done; see the [roadmap](#roadmap).
+
+## How it works
+
+The agent uses **RAG** (Retrieval-Augmented Generation): the language model is not
+retrained on your data. Instead, your documents are split into small pieces, each
+piece is turned into a vector (an *embedding*) that captures its meaning, and those
+vectors are stored in a database. When you ask a question, the most relevant pieces
+are found and handed to the model together with your question, so the answer is
+grounded in your own material and can cite it.
+
+```mermaid
+flowchart LR
+    U[Browser: web chat] <--> A[agent<br/>FastAPI, Python]
+    A -- embeddings + answers --> O[Ollama<br/>LLM on GPU]
+    A -- store / search vectors --> Q[Qdrant<br/>vector DB]
+    D[(./data<br/>your files)] --> A
+```
+
+| Container | Role |
+|-----------|------|
+| `ollama` | Runs the chat model and the embedding model locally, on the NVIDIA GPU |
+| `qdrant` | Vector database; dashboard at http://localhost:6333/dashboard |
+| `agent`  | Our code: ingestion, retrieval, the agent loop and the web chat at http://localhost:8000 |
+
+The agent code deliberately uses no LLM framework (no LangChain / LlamaIndex): it talks
+to Ollama and Qdrant over their plain HTTP APIs, so every step is visible and explainable.
+
+## Requirements
+
+- Docker Desktop (Windows: WSL 2 backend) or Docker Engine with Compose
+- An NVIDIA GPU with a recent driver (developed on a GTX 1650, 4 GB VRAM).
+  Without a GPU, remove the `deploy:` block of the `ollama` service in
+  `docker-compose.yml`; it then runs on the CPU, more slowly.
+- About 10 GB of free disk space for models
+
+## Quick start
+
+```bash
+cp .env.example .env                 # optional: pick other models
+docker compose up -d --build
+docker compose exec ollama ollama pull qwen3:4b
+docker compose exec ollama ollama pull bge-m3
+```
+
+Open http://localhost:8000: the page shows whether every service is up and the models
+are downloaded. Raw status: http://localhost:8000/health.
+
+## Roadmap
+
+- [x] **0–1. Skeleton:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check
+- [ ] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → chunks → embeddings → Qdrant
+- [ ] **3. RAG chat:** question → retrieval → streamed answer with clickable sources
+- [ ] **4. Agent:** tool calling (knowledge-base search, calculator, date, …)
+- [ ] **5. Feedback & evaluation:** rate answers, turn corrections into knowledge, measure quality on a fixed question set
+- [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
+
+## Models and licences
+
+| Component | Licence |
+|-----------|---------|
+| [Ollama](https://github.com/ollama/ollama) | MIT |
+| [Qdrant](https://github.com/qdrant/qdrant) | Apache 2.0 |
+| [Qwen3 4B](https://ollama.com/library/qwen3) (default chat model) | Apache 2.0 |
+| [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
+| FastAPI, Uvicorn, HTTPX, Pydantic | MIT / BSD |
+
+## Privacy
+
+- All ports are bound to `127.0.0.1`: nothing is reachable from other devices.
+- Your files stay in `./data`, which is excluded from git.
+
+## Documentation
+
+Step-by-step notes on what was built and why (in Serbian) are in [`docs/sr/`](docs/sr/).

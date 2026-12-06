@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local AI Agent</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 3rem auto; padding: 0 1rem; color: #1d1d1f; }
+    h1 { margin-bottom: 0.25rem; }
+    .muted { color: #6e6e73; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1.5rem; }
+    td { padding: 0.5rem 0.25rem; border-bottom: 1px solid #e5e5ea; vertical-align: top; }
+    .ok { color: #1a7f37; font-weight: 600; }
+    .bad { color: #c62828; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Local AI Agent</h1>
+  <p class="muted">Skeleton (phase 1). The chat arrives in phase 3; for now this page shows whether the services are up.</p>
+  <table id="status"><tr><td>Checking services…</td></tr></table>
+
+  <script>
+    function cell(text, cls) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (cls) td.className = cls;
+      return td;
+    }
+
+    async function load() {
+      const table = document.getElementById("status");
+      let data;
+      try {
+        data = await (await fetch("/health")).json();
+      } catch (err) {
+        table.replaceChildren(row("agent", false, String(err)));
+        return;
+      }
+      const rows = [];
+      for (const [name, info] of Object.entries(data.services)) {
+        let detail = info.error || "";
+        if (info.models) {
+          detail = Object.entries(info.models)
+            .map(([m, ready]) => `${m}: ${ready ? "downloaded" : "missing"}`)
+            .join(", ");
+        }
+        rows.push(row(name, info.ok, detail));
+      }
+      table.replaceChildren(...rows);
+    }
+
+    function row(name, ok, detail) {
+      const tr = document.createElement("tr");
+      tr.append(cell(name), cell(ok ? "up" : "down", ok ? "ok" : "bad"), cell(detail, "muted"));
+      return tr;
+    }
+
+    load();
+  </script>
+</body>
+</html>
