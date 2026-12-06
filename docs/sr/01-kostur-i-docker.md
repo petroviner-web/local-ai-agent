@@ -95,6 +95,30 @@ docker compose logs -f agent     # logovi naše aplikacije uživo
 docker compose down              # gasi sve; volumeni (modeli, vektori) ostaju
 ```
 
+## Ako Docker Desktop ne startuje: virtuelizacija
+
+**Kako Docker radi na Windows-u:** kontejneri su Linux procesi, a Windows nije Linux. Zato
+Docker Desktop pokreće malu Linux virtuelnu mašinu preko WSL2 i u njoj kontejnere. Virtuelna
+mašina zahteva da procesor ima uključenu **hardversku virtuelizaciju**: kod AMD procesora to je
+AMD-V, u BIOS-u se zove **SVM Mode**, a kod Intel-a VT-x.
+
+**Simptom:** Docker Desktop se otvori, ali `docker info` visi, u logu piše
+„no virtualization available“, a `wsl -l -v` kaže da nema distribucija.
+
+**Provera** (PowerShell):
+
+```powershell
+(Get-CimInstance Win32_Processor).VirtualizationFirmwareEnabled
+```
+`False` (a Hyper-V nije aktivan) znači da je virtuelizacija isključena u BIOS-u.
+
+**Rešenje:**
+1. BIOS: restart, tokom paljenja drži **F2** (ASUS), pa **F7** (Advanced Mode) →
+   *Advanced* → **SVM Mode = Enabled** → **F10** (sačuvaj i izađi).
+2. Windows funkcija „Virtual Machine Platform“, u PowerShell-u pokrenutom kao administrator:
+   `wsl --install --no-distribution`, pa restart.
+3. Pokreni Docker Desktop; `docker info` sada treba da odgovori.
+
 ## Pitanja koja ti mogu postaviti
 
 **Zašto Docker?**
