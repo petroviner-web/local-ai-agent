@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import knowledge, ollama_client, rag
+from . import agent, knowledge, ollama_client, rag
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -86,7 +86,10 @@ class ChatRequest(BaseModel):
     model: str
     messages: list[Message]            # whole conversation; the last one is the new question
     think: bool | None = None          # None = model default; only used by thinking models
-    use_knowledge: bool = True         # phase 3: answer from your documents (RAG)
+    # chat  = plain model (phase 1)
+    # rag   = always search the documents first, then answer with sources (phase 3)
+    # agent = the model decides which tools to use: search, calculator, clock... (phase 4)
+    mode: Literal["chat", "rag", "agent"] = "rag"
 
 
 @app.post("/api/chat")
@@ -102,8 +105,12 @@ async def chat(req: ChatRequest) -> StreamingResponse:
     question = req.messages[-1].content
 
     async def events():
+        if req.mode == "agent":
+            async for event in agent.run(req.model, history, question, req.think):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+            return
         hits = None
-        if req.use_knowledge:
+        if req.mode == "rag":
             try:
                 hits = await rag.retrieve(question, history)
             except httpx.HTTPError as exc:

@@ -46,9 +46,13 @@ async def embed(texts: list[str]) -> list[list[float]]:
         return resp.json()["embeddings"]
 
 
-async def chat_stream(model: str, messages: list[dict], think: bool | None) -> AsyncIterator[dict]:
-    """Stream an answer as small events: {"type": "thinking"|"content"|"done"|"error", ...}."""
+async def chat_stream(
+    model: str, messages: list[dict], think: bool | None, tools: list[dict] | None = None
+) -> AsyncIterator[dict]:
+    """Stream an answer as small events: {"type": "thinking"|"content"|"tool_calls"|"done"|"error", ...}."""
     payload: dict = {"model": model, "messages": messages, "stream": True}
+    if tools:
+        payload["tools"] = tools                 # JSON Schema descriptions of the functions it may call
     if settings.chat_gpu_layers >= 0:
         # Leave room on the GPU for the embedding model (see config.py).
         payload["options"] = {"num_gpu": settings.chat_gpu_layers}
@@ -77,6 +81,9 @@ async def chat_stream(model: str, messages: list[dict], think: bool | None) -> A
                         yield {"type": "thinking", "text": msg["thinking"]}
                     if msg.get("content"):
                         yield {"type": "content", "text": msg["content"]}
+                    if msg.get("tool_calls"):
+                        # The model asks us to run tools: [{"function": {"name": ..., "arguments": {...}}}]
+                        yield {"type": "tool_calls", "calls": msg["tool_calls"]}
                     if chunk.get("done"):
                         tokens = chunk.get("eval_count", 0)
                         seconds = chunk.get("eval_duration", 0) / 1e9

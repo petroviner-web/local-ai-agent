@@ -65,7 +65,7 @@ Raw status: http://localhost:8000/health.
 - [x] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → structure-aware chunks → embeddings → Qdrant; content-hash skipping, secret filtering, background jobs, test search (cross-lingual)
 - [x] **3. RAG chat:** question → retrieval (score threshold, follow-up aware) → streamed answer citing [1], [2]… with expandable sources; GPU memory split so the embedding and chat models stay loaded together on a 4 GB card
 - [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`docs/sr/05-hip-gpu-pretraga.md`](docs/sr/05-hip-gpu-pretraga.md))
-- [ ] **4. Agent:** tool calling (knowledge-base search, calculator, date, …)
+- [x] **4. Agent:** tool calling loop (search_documents, safe AST calculator, current_datetime, list_sources), steps shown above the answer; measured small-model tool-selection failures and fixed them (few-shot rules, relevance-gated automatic first search, date in the system prompt)
 - [ ] **5. Feedback & evaluation:** rate answers, turn corrections into knowledge, measure quality on a fixed question set
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 

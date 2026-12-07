@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     rag_min_score: float = 0.40            # weaker matches are left out (cosine similarity)
     rag_history_messages: int = 6          # earlier messages sent along, to keep the prompt small
 
+    # Phase 4: agent with tools
+    agent_max_steps: int = 5               # tool rounds before the agent must answer
+    agent_auto_search: bool = True         # first search_documents call is automatic (see agent.py)
+    agent_auto_search_min_score: float = 0.50  # ...and only added when the best match is at least this good
+    agent_search_k: int = 4                # excerpts per search_documents call
+    agent_excerpt_chars: int = 700         # excerpts are shortened: several searches must fit in 4096 tokens
+    timezone: str = "Europe/Belgrade"
+
     system_prompt: str = (
         "You are a helpful assistant. Answer in the language of the question. "
         "If the question is in Serbian, answer in Serbian using the Latin script, "

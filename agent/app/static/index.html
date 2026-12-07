@@ -26,6 +26,8 @@
     .msg details { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.88rem; }
     .msg details pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0 0; }
     .pending { color: var(--muted); }
+    .steps { margin-bottom: 0.5rem; padding: 0.4rem 0.6rem; background: var(--bg); border-radius: 6px; white-space: normal; font-size: 0.82rem; font-family: ui-monospace, Consolas, monospace; }
+    .step { margin: 0.15rem 0; }
     .sources { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); white-space: normal; font-size: 0.85rem; }
     .sources details { margin: 0.2rem 0; color: var(--text); font-size: 0.85rem; }
     .sources summary { cursor: pointer; }
@@ -78,15 +80,17 @@
       <label class="think" title="Enabled when Ollama reports the model can think before answering. Instruct models usually ignore it.">
         <input type="checkbox" id="think"> thinking
       </label>
-      <label class="think" title="Search your indexed documents and answer from them, with sources">
-        <input type="checkbox" id="useDocs" checked> documents
-      </label>
+      <select id="mode" title="How the assistant answers">
+        <option value="chat">Chat (model only)</option>
+        <option value="rag" selected>Documents (RAG)</option>
+        <option value="agent">Agent (tools)</option>
+      </select>
       <button id="reset">New chat</button>
     </div>
   </header>
 
   <section class="view" id="chatView">
-    <main id="log"><p class="empty">Ask about your documents. With "documents" on, answers cite the indexed sources as [1], [2]…</p></main>
+    <main id="log"><p class="empty">Ask something. "Documents" answers from your files with sources [1], [2]…; "Agent" decides itself when to search, calculate or check the date.</p></main>
     <footer>
       <textarea id="input" placeholder="Ask something… (Enter = send, Shift+Enter = new line)"></textarea>
       <button id="send" class="primary">Send</button>
@@ -188,10 +192,10 @@
     }
 
     // Sources found for an answer: [n] title · where · score, click to read the excerpt.
-    function renderSources(sources) {
-      const wrap = el("div", "sources");
-      if (!sources.length) { wrap.append(el("div", "muted", "No matching documents found.")); return wrap; }
-      wrap.append(el("div", "muted", "Sources"));
+    // RAG sends them once; the agent sends more after each search (append = true).
+    function addSources(wrap, sources, append) {
+      if (!append && !sources.length) { wrap.append(el("div", "muted", "No matching documents found.")); return; }
+      if (!wrap.dataset.titled && sources.length) { wrap.append(el("div", "muted", "Sources")); wrap.dataset.titled = "1"; }
       for (const s of sources) {
         const det = el("details");
         const sum = el("summary");
@@ -206,7 +210,6 @@
         det.append(el("pre", "", s.text));
         wrap.append(det);
       }
-      return wrap;
     }
 
     async function send() {
@@ -221,13 +224,13 @@
       // Placeholder until the first token: switching models loads the new one into GPU memory (~10-20 s).
       const answer = el("span", "pending", "…");
       box.append(answer);
-      let thinkingPre = null, content = "";
+      let thinkingPre = null, content = "", sourcesBox = null, stepsBox = null, lastStep = null;
 
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null, use_knowledge: $("useDocs").checked }),
+          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null, mode: $("mode").value }),
         });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -241,7 +244,15 @@
           for (const line of lines.filter(Boolean)) {
             const ev = JSON.parse(line);
             if (ev.type === "sources") {
-              box.append(renderSources(ev.sources));
+              if (!sourcesBox) { sourcesBox = el("div", "sources"); box.append(sourcesBox); }
+              addSources(sourcesBox, ev.sources, ev.append);
+            } else if (ev.type === "tool_call") {
+              if (!stepsBox) { stepsBox = el("div", "steps"); box.insertBefore(stepsBox, answer); }
+              const args = Object.entries(ev.arguments || {}).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
+              lastStep = el("div", "step", `🔧 ${ev.name}(${args})${ev.auto ? "  [automatic]" : ""}`);
+              stepsBox.append(lastStep);
+            } else if (ev.type === "tool_result") {
+              if (lastStep) lastStep.append(el("span", "muted", `  → ${ev.summary}`));
             } else if (ev.type === "thinking") {
               if (!thinkingPre) {
                 const det = el("details"); det.append(el("summary", "", "Thinking"));
