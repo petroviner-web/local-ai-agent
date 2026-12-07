@@ -68,6 +68,25 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # Optional GPU playground (CUDA + HIP). Not started by `docker compose up`; run it with:
+  #   docker compose --profile gpu run --rm gpu make
+  gpu:
+    build: ./gpu
+    profiles: ["gpu"]
+    volumes:
+      - ./gpu:/work                          # sources and build output
+      - ./data/gpu:/data                     # exported vectors
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_URL=http://ollama:11434
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
 volumes:
   ollama_models:
   qdrant_data:

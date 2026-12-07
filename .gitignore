@@ -8,6 +8,9 @@ data/*
 data/inbox/*
 !data/inbox/.gitkeep
 
+# GPU module build output
+gpu/build/
+
 # Python
 __pycache__/
 *.pyc

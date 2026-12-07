@@ -64,6 +64,7 @@ Raw status: http://localhost:8000/health.
 - [x] **0–1. Skeleton & models:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check; streamed chat with a model picker (instruct vs thinking models)
 - [x] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → structure-aware chunks → embeddings → Qdrant; content-hash skipping, secret filtering, background jobs, test search (cross-lingual)
 - [x] **3. RAG chat:** question → retrieval (score threshold, follow-up aware) → streamed answer citing [1], [2]… with expandable sources; GPU memory split so the embedding and chat models stay loaded together on a 4 GB card
+- [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`docs/sr/05-hip-gpu-pretraga.md`](docs/sr/05-hip-gpu-pretraga.md))
 - [ ] **4. Agent:** tool calling (knowledge-base search, calculator, date, …)
 - [ ] **5. Feedback & evaluation:** rate answers, turn corrections into knowledge, measure quality on a fixed question set
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
@@ -78,6 +79,8 @@ Raw status: http://localhost:8000/health.
 | [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
 | FastAPI, Uvicorn, HTTPX, Pydantic, python-multipart | MIT / BSD / Apache 2.0 |
 | pypdf, python-docx, trafilatura | BSD / MIT / Apache 2.0 |
+| `gpu/`: [nvidia/cuda](https://hub.docker.com/r/nvidia/cuda) base image | NVIDIA Deep Learning Container License |
+| `gpu/`: HIP headers, hipcc, hipify (ROCm 6.4) | MIT |
 
 ## Privacy
 
