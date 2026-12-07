@@ -1,8 +1,8 @@
 """Entry point of the agent app.
 
 Phase 1: the web page, a /health check, the list of chat models and a plain
-chat with the chosen model (no documents yet). Ingestion and retrieval (RAG)
-are added in later phases.
+chat with the chosen model. Phase 2: the knowledge base (see knowledge.py).
+Answering from your documents (RAG) comes in phase 3.
 """
 
 import json
@@ -14,12 +14,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import ollama_client
+from . import knowledge, ollama_client
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-app = FastAPI(title="Local AI Agent", version="0.1.0")
+app = FastAPI(title="Local AI Agent", version="0.2.0")
+app.include_router(knowledge.router)   # phase 2: ingestion, sources, test search
 
 
 def _has_model(available: list[str], wanted: str) -> bool:

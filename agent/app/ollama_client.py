@@ -35,6 +35,15 @@ async def list_chat_models() -> list[dict]:
     return sorted(models, key=lambda x: x["name"])
 
 
+async def embed(texts: list[str]) -> list[list[float]]:
+    """Turn texts into vectors with the embedding model (POST /api/embed)."""
+    # Long timeout: the first call may have to load the model into GPU memory.
+    async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(10.0, read=300.0)) as client:
+        resp = await client.post("/api/embed", json={"model": settings.embed_model, "input": texts})
+        resp.raise_for_status()
+        return resp.json()["embeddings"]
+
+
 async def chat_stream(model: str, messages: list[dict], think: bool | None) -> AsyncIterator[dict]:
     """Stream an answer as small events: {"type": "thinking"|"content"|"done"|"error", ...}."""
     payload: dict = {"model": model, "messages": messages, "stream": True}

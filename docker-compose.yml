@@ -52,8 +52,12 @@ services:
       - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct}   # default; the page lets you pick any downloaded model
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
       - DATA_DIR=/data
+      - PROJECTS_DIR=/projects
     volumes:
       - ./data:/data                         # your documents live on your disk, not in the image
+      # Your code projects, read-only (:ro): the agent can read them but never change them.
+      # Set HOST_PROJECTS_DIR in .env, e.g. HOST_PROJECTS_DIR=C:/Users/you/projects
+      - ${HOST_PROJECTS_DIR:-./data/projects}:/projects:ro
     depends_on:
       ollama:
         condition: service_healthy
