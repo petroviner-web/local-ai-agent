@@ -10,9 +10,14 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     qdrant_url: str = "http://localhost:6333"
-    chat_model: str = "qwen3:4b"
+    chat_model: str = "qwen3:4b-instruct"  # default; the web page lets you pick any downloaded model
     embed_model: str = "bge-m3"
     data_dir: str = "./data"
+    system_prompt: str = (
+        "You are a helpful assistant. Answer in the language of the question. "
+        "If the question is in Serbian, answer in Serbian using the Latin script, "
+        "and use Serbian words, not Croatian ones."
+    )
 
 
 settings = Settings()

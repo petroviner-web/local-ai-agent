@@ -1,16 +1,20 @@
 """Entry point of the agent app.
 
-Phase 1 skeleton: it serves the web page and a /health endpoint that checks
-whether Ollama and Qdrant are reachable and whether the configured models are
-downloaded. Ingestion, retrieval and chat are added in later phases.
+Phase 1: the web page, a /health check, the list of chat models and a plain
+chat with the chosen model (no documents yet). Ingestion and retrieval (RAG)
+are added in later phases.
 """
 
+import json
 from pathlib import Path
+from typing import Literal
 
 import httpx
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel
 
+from . import ollama_client
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -60,6 +64,40 @@ async def health() -> JSONResponse:
         {"status": "ok" if ok else "degraded", "services": services},
         status_code=200 if ok else 503,
     )
+
+
+@app.get("/api/models")
+async def models() -> dict:
+    """Chat models you can pick on the page; `default` comes from CHAT_MODEL."""
+    try:
+        available = await ollama_client.list_chat_models()
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"Cannot reach Ollama: {exc}") from exc
+    return {"default": settings.chat_model, "models": available}
+
+
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    model: str
+    messages: list[Message]
+    think: bool | None = None  # None = model default; only used by thinking models
+
+
+@app.post("/api/chat")
+async def chat(req: ChatRequest) -> StreamingResponse:
+    """Stream the answer as NDJSON: one JSON event per line, so the page can show it word by word."""
+    messages = [{"role": "system", "content": settings.system_prompt}]
+    messages += [m.model_dump() for m in req.messages]
+
+    async def events():
+        async for event in ollama_client.chat_stream(req.model, messages, req.think):
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @app.get("/")

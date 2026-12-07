@@ -80,7 +80,7 @@ docker compose up -d --build
 Preuzimanje modela (prvi put, nekoliko GB):
 
 ```powershell
-docker compose exec ollama ollama pull qwen3:4b
+docker compose exec ollama ollama pull qwen3:4b-instruct
 docker compose exec ollama ollama pull bge-m3
 ```
 - `exec` pokreće komandu *unutar* već pokrenutog kontejnera.

@@ -5,57 +5,178 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local AI Agent</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 3rem auto; padding: 0 1rem; color: #1d1d1f; }
-    h1 { margin-bottom: 0.25rem; }
-    .muted { color: #6e6e73; }
-    table { border-collapse: collapse; width: 100%; margin-top: 1.5rem; }
-    td { padding: 0.5rem 0.25rem; border-bottom: 1px solid #e5e5ea; vertical-align: top; }
-    .ok { color: #1a7f37; font-weight: 600; }
-    .bad { color: #c62828; font-weight: 600; }
+    :root { --bg: #f6f6f8; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e2e2e7; --accent: #2f6fde; --ok: #1a7f37; --bad: #c62828; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0.75rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 1.05rem; margin: 0 auto 0 0; }
+    select, button, textarea { font: inherit; }
+    select { padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+    button { padding: 0.4rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    label.think { display: flex; gap: 0.35rem; align-items: center; color: var(--muted); font-size: 0.9rem; }
+    #services { display: flex; gap: 0.6rem; font-size: 0.8rem; color: var(--muted); }
+    .dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.25rem; background: var(--muted); }
+    .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+    main { flex: 1; overflow-y: auto; padding: 1rem; }
+    .msg { max-width: 760px; margin: 0 auto 1rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--card); border: 1px solid var(--line); white-space: pre-wrap; line-height: 1.45; }
+    .msg.user { background: #e8f0fe; border-color: #cfdcf8; }
+    .msg.error { color: var(--bad); }
+    .msg details { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.88rem; }
+    .msg details pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0 0; }
+    .pending { color: var(--muted); }
+    .stats { margin-top: 0.4rem; font-size: 0.78rem; color: var(--muted); white-space: normal; }
+    .empty { max-width: 760px; margin: 3rem auto; color: var(--muted); text-align: center; }
+    footer { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--card); border-top: 1px solid var(--line); }
+    footer textarea { flex: 1; resize: none; height: 3.2rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; }
   </style>
 </head>
 <body>
-  <h1>Local AI Agent</h1>
-  <p class="muted">Skeleton (phase 1). The chat arrives in phase 3; for now this page shows whether the services are up.</p>
-  <table id="status"><tr><td>Checking services…</td></tr></table>
+  <header>
+    <h1>Local AI Agent</h1>
+    <div id="services"></div>
+    <select id="model" title="Chat model"></select>
+    <label class="think" title="Enabled when Ollama reports the model can think before answering. Instruct models usually ignore it.">
+      <input type="checkbox" id="think"> thinking
+    </label>
+    <button id="reset">New chat</button>
+  </header>
+
+  <main id="log"><p class="empty">Pick a model and ask something. Documents (RAG) come in a later phase.</p></main>
+
+  <footer>
+    <textarea id="input" placeholder="Ask something… (Enter = send, Shift+Enter = new line)"></textarea>
+    <button id="send" class="primary">Send</button>
+  </footer>
 
   <script>
-    function cell(text, cls) {
-      const td = document.createElement("td");
-      td.textContent = text;
-      if (cls) td.className = cls;
-      return td;
+    const $ = (id) => document.getElementById(id);
+    let models = [];
+    let history = [];   // the whole conversation is sent each time: the model itself has no memory
+    let busy = false;
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
     }
 
-    async function load() {
-      const table = document.getElementById("status");
-      let data;
+    async function loadServices() {
+      const box = $("services");
       try {
-        data = await (await fetch("/health")).json();
+        const data = await (await fetch("/health")).json();
+        box.replaceChildren(...Object.entries(data.services).map(([name, s]) => {
+          const span = el("span", "", name);
+          span.prepend(el("span", "dot " + (s.ok ? "ok" : "bad")));
+          span.title = s.error || "up";
+          return span;
+        }));
       } catch (err) {
-        table.replaceChildren(row("agent", false, String(err)));
-        return;
+        box.textContent = "agent unreachable";
       }
-      const rows = [];
-      for (const [name, info] of Object.entries(data.services)) {
-        let detail = info.error || "";
-        if (info.models) {
-          detail = Object.entries(info.models)
-            .map(([m, ready]) => `${m}: ${ready ? "downloaded" : "missing"}`)
-            .join(", ");
+    }
+
+    async function loadModels() {
+      const data = await (await fetch("/api/models")).json();
+      models = data.models;
+      const saved = localStorage.getItem("model");
+      const pick = [saved, data.default].find((n) => models.some((m) => m.name === n)) || (models[0] || {}).name;
+      $("model").replaceChildren(...models.map((m) => {
+        const label = `${m.name}  (${m.parameters}, ${m.size_gb} GB)`;
+        const opt = el("option", "", label);
+        opt.value = m.name;
+        opt.selected = m.name === pick;
+        return opt;
+      }));
+      updateThink();
+    }
+
+    function currentModel() { return models.find((m) => m.name === $("model").value); }
+
+    function updateThink() {
+      const m = currentModel();
+      $("think").disabled = !m || !m.thinking;
+      if ($("think").disabled) $("think").checked = false;
+    }
+
+    function addMessage(cls, text) {
+      const log = $("log");
+      log.querySelector(".empty")?.remove();
+      const div = el("div", "msg " + cls, text);
+      log.append(div);
+      log.scrollTop = log.scrollHeight;
+      return div;
+    }
+
+    async function send() {
+      const text = $("input").value.trim();
+      const m = currentModel();
+      if (!text || busy || !m) return;
+      busy = true; $("send").disabled = true; $("input").value = "";
+
+      history.push({ role: "user", content: text });
+      addMessage("user", text);
+      const box = addMessage("assistant", "");
+      // Placeholder until the first token: switching models loads the new one into GPU memory (~10-20 s).
+      const answer = el("span", "pending", "…");
+      box.append(answer);
+      let thinkingPre = null, content = "";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null }),
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();                       // keep an unfinished line for the next chunk
+          for (const line of lines.filter(Boolean)) {
+            const ev = JSON.parse(line);
+            if (ev.type === "thinking") {
+              if (!thinkingPre) {
+                const det = el("details"); det.append(el("summary", "", "Thinking"));
+                thinkingPre = el("pre"); det.append(thinkingPre); box.prepend(det);
+              }
+              thinkingPre.textContent += ev.text;
+            } else if (ev.type === "content") {
+              content += ev.text; answer.textContent = content; answer.className = "";
+            } else if (ev.type === "done") {
+              box.append(el("div", "stats", `${m.name} · ${ev.tokens} tokens · ${ev.seconds} s · ${ev.tokens_per_second} tokens/s`));
+            } else if (ev.type === "error") {
+              box.classList.add("error"); answer.textContent = ev.text; answer.className = "";
+            }
+            $("log").scrollTop = $("log").scrollHeight;
+          }
         }
-        rows.push(row(name, info.ok, detail));
+        if (content) history.push({ role: "assistant", content });
+        else history.pop();                           // nothing came back: forget the question
+      } catch (err) {
+        box.classList.add("error"); answer.textContent = String(err); answer.className = "";
+        history.pop();
+      } finally {
+        busy = false; $("send").disabled = false; $("input").focus();
       }
-      table.replaceChildren(...rows);
     }
 
-    function row(name, ok, detail) {
-      const tr = document.createElement("tr");
-      tr.append(cell(name), cell(ok ? "up" : "down", ok ? "ok" : "bad"), cell(detail, "muted"));
-      return tr;
-    }
+    $("model").addEventListener("change", () => { localStorage.setItem("model", $("model").value); updateThink(); });
+    $("send").addEventListener("click", send);
+    $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+    $("reset").addEventListener("click", () => {
+      history = [];
+      $("log").replaceChildren(el("p", "empty", "New chat. Pick a model and ask something."));
+    });
 
-    load();
+    loadServices();
+    loadModels().catch((err) => addMessage("error", "Cannot load models: " + err));
   </script>
 </body>
 </html>

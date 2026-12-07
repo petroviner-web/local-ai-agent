@@ -1,0 +1,76 @@
+"""Small wrapper around the Ollama HTTP API.
+
+We use plain HTTP (httpx) instead of an SDK so every request is visible:
+  GET  /api/tags  -> which models are downloaded
+  POST /api/show  -> details of one model (capabilities: completion, embedding, thinking, tools)
+  POST /api/chat  -> generate an answer; with stream=true Ollama sends one JSON object per line
+"""
+
+import json
+from collections.abc import AsyncIterator
+
+import httpx
+
+from .config import settings
+
+
+async def list_chat_models() -> list[dict]:
+    """Downloaded models that can chat (embedding-only models such as bge-m3 are left out)."""
+    async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=10.0) as client:
+        tags = (await client.get("/api/tags")).raise_for_status().json()
+        models = []
+        for m in tags.get("models", []):
+            info = (await client.post("/api/show", json={"model": m["name"]})).raise_for_status().json()
+            caps = info.get("capabilities", [])
+            if "completion" not in caps:
+                continue
+            models.append(
+                {
+                    "name": m["name"],
+                    "size_gb": round(m.get("size", 0) / 1e9, 1),
+                    "parameters": m.get("details", {}).get("parameter_size", ""),
+                    "thinking": "thinking" in caps,
+                }
+            )
+    return sorted(models, key=lambda x: x["name"])
+
+
+async def chat_stream(model: str, messages: list[dict], think: bool | None) -> AsyncIterator[dict]:
+    """Stream an answer as small events: {"type": "thinking"|"content"|"done"|"error", ...}."""
+    payload: dict = {"model": model, "messages": messages, "stream": True}
+    if think is not None:
+        # Only sent for models that support thinking; others reject the option.
+        payload["think"] = think
+
+    # No read timeout: a long answer on a small GPU can take minutes.
+    timeout = httpx.Timeout(10.0, read=None)
+    try:
+        async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=timeout) as client:
+            async with client.stream("POST", "/api/chat", json=payload) as resp:
+                if resp.status_code != 200:
+                    body = (await resp.aread()).decode(errors="replace")
+                    yield {"type": "error", "text": f"Ollama {resp.status_code}: {body}"}
+                    return
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line)
+                    if "error" in chunk:
+                        yield {"type": "error", "text": chunk["error"]}
+                        return
+                    msg = chunk.get("message", {})
+                    if msg.get("thinking"):
+                        yield {"type": "thinking", "text": msg["thinking"]}
+                    if msg.get("content"):
+                        yield {"type": "content", "text": msg["content"]}
+                    if chunk.get("done"):
+                        tokens = chunk.get("eval_count", 0)
+                        seconds = chunk.get("eval_duration", 0) / 1e9
+                        yield {
+                            "type": "done",
+                            "tokens": tokens,
+                            "seconds": round(seconds, 1),
+                            "tokens_per_second": round(tokens / seconds, 1) if seconds else None,
+                        }
+    except httpx.HTTPError as exc:
+        yield {"type": "error", "text": f"Cannot reach Ollama: {exc}"}

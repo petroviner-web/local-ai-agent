@@ -46,16 +46,18 @@ to Ollama and Qdrant over their plain HTTP APIs, so every step is visible and ex
 ```bash
 cp .env.example .env                 # optional: pick other models
 docker compose up -d --build
-docker compose exec ollama ollama pull qwen3:4b
-docker compose exec ollama ollama pull bge-m3
+docker compose exec ollama ollama pull qwen3:4b-instruct   # default chat model
+docker compose exec ollama ollama pull bge-m3              # embedding model
+docker compose exec ollama ollama pull qwen3:4b            # optional: "thinking" model
 ```
 
-Open http://localhost:8000: the page shows whether every service is up and the models
-are downloaded. Raw status: http://localhost:8000/health.
+Open http://localhost:8000 to chat. Every downloaded chat model appears in the model
+picker; pull another one with `ollama pull` and it shows up after a page reload.
+Raw status: http://localhost:8000/health.
 
 ## Roadmap
 
-- [x] **0–1. Skeleton:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check
+- [x] **0–1. Skeleton & models:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check; streamed chat with a model picker (instruct vs thinking models)
 - [ ] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → chunks → embeddings → Qdrant
 - [ ] **3. RAG chat:** question → retrieval → streamed answer with clickable sources
 - [ ] **4. Agent:** tool calling (knowledge-base search, calculator, date, …)
@@ -68,7 +70,7 @@ are downloaded. Raw status: http://localhost:8000/health.
 |-----------|---------|
 | [Ollama](https://github.com/ollama/ollama) | MIT |
 | [Qdrant](https://github.com/qdrant/qdrant) | Apache 2.0 |
-| [Qwen3 4B](https://ollama.com/library/qwen3) (default chat model) | Apache 2.0 |
+| [Qwen3 4B Instruct / Thinking](https://ollama.com/library/qwen3) (chat models) | Apache 2.0 |
 | [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
 | FastAPI, Uvicorn, HTTPX, Pydantic | MIT / BSD |
 

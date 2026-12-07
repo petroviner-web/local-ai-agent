@@ -49,7 +49,7 @@ services:
       # Inside the compose network, containers reach each other by service name.
       - OLLAMA_URL=http://ollama:11434
       - QDRANT_URL=http://qdrant:6333
-      - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b}
+      - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct}   # default; the page lets you pick any downloaded model
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
       - DATA_DIR=/data
     volumes:
