@@ -19,6 +19,8 @@ services:
       - ollama_models:/root/.ollama          # downloaded models survive restarts
     environment:
       - OLLAMA_KEEP_ALIVE=10m                # keep a model in GPU memory for 10 min after use
+      # RAG needs two models per question (bge-m3 for the search, the chat model for the answer).
+      - OLLAMA_MAX_LOADED_MODELS=2
     deploy:
       resources:
         reservations:
@@ -51,6 +53,7 @@ services:
       - QDRANT_URL=http://qdrant:6333
       - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct}   # default; the page lets you pick any downloaded model
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
+      - CHAT_GPU_LAYERS=${CHAT_GPU_LAYERS:-22}    # see config.py: leaves GPU room for bge-m3
       - DATA_DIR=/data
       - PROJECTS_DIR=/projects
     volumes:

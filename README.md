@@ -63,7 +63,7 @@ Raw status: http://localhost:8000/health.
 
 - [x] **0–1. Skeleton & models:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check; streamed chat with a model picker (instruct vs thinking models)
 - [x] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → structure-aware chunks → embeddings → Qdrant; content-hash skipping, secret filtering, background jobs, test search (cross-lingual)
-- [ ] **3. RAG chat:** question → retrieval → streamed answer with clickable sources
+- [x] **3. RAG chat:** question → retrieval (score threshold, follow-up aware) → streamed answer citing [1], [2]… with expandable sources; GPU memory split so the embedding and chat models stay loaded together on a 4 GB card
 - [ ] **4. Agent:** tool calling (knowledge-base search, calculator, date, …)
 - [ ] **5. Feedback & evaluation:** rate answers, turn corrections into knowledge, measure quality on a fixed question set
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama

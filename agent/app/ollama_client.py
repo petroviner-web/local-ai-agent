@@ -39,7 +39,9 @@ async def embed(texts: list[str]) -> list[list[float]]:
     """Turn texts into vectors with the embedding model (POST /api/embed)."""
     # Long timeout: the first call may have to load the model into GPU memory.
     async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(10.0, read=300.0)) as client:
-        resp = await client.post("/api/embed", json={"model": settings.embed_model, "input": texts})
+        # The same options on every call: different options would make Ollama reload the model.
+        payload = {"model": settings.embed_model, "input": texts, "options": {"num_batch": settings.embed_num_batch}}
+        resp = await client.post("/api/embed", json=payload)
         resp.raise_for_status()
         return resp.json()["embeddings"]
 
@@ -47,6 +49,9 @@ async def embed(texts: list[str]) -> list[list[float]]:
 async def chat_stream(model: str, messages: list[dict], think: bool | None) -> AsyncIterator[dict]:
     """Stream an answer as small events: {"type": "thinking"|"content"|"done"|"error", ...}."""
     payload: dict = {"model": model, "messages": messages, "stream": True}
+    if settings.chat_gpu_layers >= 0:
+        # Leave room on the GPU for the embedding model (see config.py).
+        payload["options"] = {"num_gpu": settings.chat_gpu_layers}
     if think is not None:
         # Only sent for models that support thinking; others reject the option.
         payload["think"] = think

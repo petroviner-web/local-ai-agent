@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     chunk_overlap: int = 150
     embed_batch: int = 16                  # chunks sent to the embedding model per request
 
+    # GPU memory budget (4 GB card). RAG uses two models per question; both must stay loaded,
+    # otherwise Ollama swaps them on every question and each swap costs 10-200 s.
+    chat_gpu_layers: int = 22              # chat model layers on the GPU, the rest on the CPU (-1 = auto)
+    embed_num_batch: int = 512             # smaller batch = less GPU memory for bge-m3
+
+    # Phase 3: retrieval-augmented generation
+    rag_top_k: int = 5                     # how many chunks go to the model with each question
+    rag_min_score: float = 0.40            # weaker matches are left out (cosine similarity)
+    rag_history_messages: int = 6          # earlier messages sent along, to keep the prompt small
+
     system_prompt: str = (
         "You are a helpful assistant. Answer in the language of the question. "
         "If the question is in Serbian, answer in Serbian using the Latin script, "

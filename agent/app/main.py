@@ -2,7 +2,7 @@
 
 Phase 1: the web page, a /health check, the list of chat models and a plain
 chat with the chosen model. Phase 2: the knowledge base (see knowledge.py).
-Answering from your documents (RAG) comes in phase 3.
+Phase 3: answers from your documents with sources (see rag.py).
 """
 
 import json
@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import knowledge, ollama_client
+from . import knowledge, ollama_client, rag
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -84,17 +84,33 @@ class Message(BaseModel):
 
 class ChatRequest(BaseModel):
     model: str
-    messages: list[Message]
-    think: bool | None = None  # None = model default; only used by thinking models
+    messages: list[Message]            # whole conversation; the last one is the new question
+    think: bool | None = None          # None = model default; only used by thinking models
+    use_knowledge: bool = True         # phase 3: answer from your documents (RAG)
 
 
 @app.post("/api/chat")
 async def chat(req: ChatRequest) -> StreamingResponse:
-    """Stream the answer as NDJSON: one JSON event per line, so the page can show it word by word."""
-    messages = [{"role": "system", "content": settings.system_prompt}]
-    messages += [m.model_dump() for m in req.messages]
+    """Stream the answer as NDJSON: one JSON event per line, so the page can show it word by word.
+
+    With use_knowledge the first event lists the sources found ({"type": "sources"}),
+    then the answer follows, citing them as [1], [2]...
+    """
+    if not req.messages or req.messages[-1].role != "user":
+        raise HTTPException(400, "The last message must be the user's question")
+    history = [m.model_dump() for m in req.messages[:-1]]
+    question = req.messages[-1].content
 
     async def events():
+        hits = None
+        if req.use_knowledge:
+            try:
+                hits = await rag.retrieve(question, history)
+            except httpx.HTTPError as exc:
+                yield json.dumps({"type": "error", "text": f"Search failed: {exc}"}) + "\n"
+                return
+            yield json.dumps(rag.sources_event(hits), ensure_ascii=False) + "\n"
+        messages = rag.build_messages(history, question, hits)
         async for event in ollama_client.chat_stream(req.model, messages, req.think):
             yield json.dumps(event, ensure_ascii=False) + "\n"
 

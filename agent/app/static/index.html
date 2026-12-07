@@ -26,6 +26,11 @@
     .msg details { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.88rem; }
     .msg details pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0 0; }
     .pending { color: var(--muted); }
+    .sources { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); white-space: normal; font-size: 0.85rem; }
+    .sources details { margin: 0.2rem 0; color: var(--text); font-size: 0.85rem; }
+    .sources summary { cursor: pointer; }
+    .sources .ref { font-weight: 600; color: var(--accent); }
+    .sources pre { white-space: pre-wrap; font-family: inherit; background: var(--bg); padding: 0.5rem; border-radius: 6px; max-height: 12rem; overflow: auto; }
     .stats { margin-top: 0.4rem; font-size: 0.78rem; color: var(--muted); white-space: normal; }
     .empty { max-width: 760px; margin: 3rem auto; color: var(--muted); text-align: center; }
     footer { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--card); border-top: 1px solid var(--line); }
@@ -73,12 +78,15 @@
       <label class="think" title="Enabled when Ollama reports the model can think before answering. Instruct models usually ignore it.">
         <input type="checkbox" id="think"> thinking
       </label>
+      <label class="think" title="Search your indexed documents and answer from them, with sources">
+        <input type="checkbox" id="useDocs" checked> documents
+      </label>
       <button id="reset">New chat</button>
     </div>
   </header>
 
   <section class="view" id="chatView">
-    <main id="log"><p class="empty">Pick a model and ask something. Answers from your documents (RAG) come in phase 3.</p></main>
+    <main id="log"><p class="empty">Ask about your documents. With "documents" on, answers cite the indexed sources as [1], [2]…</p></main>
     <footer>
       <textarea id="input" placeholder="Ask something… (Enter = send, Shift+Enter = new line)"></textarea>
       <button id="send" class="primary">Send</button>
@@ -179,6 +187,28 @@
       return div;
     }
 
+    // Sources found for an answer: [n] title · where · score, click to read the excerpt.
+    function renderSources(sources) {
+      const wrap = el("div", "sources");
+      if (!sources.length) { wrap.append(el("div", "muted", "No matching documents found.")); return wrap; }
+      wrap.append(el("div", "muted", "Sources"));
+      for (const s of sources) {
+        const det = el("details");
+        const sum = el("summary");
+        sum.append(el("span", "ref", `[${s.n}]`), ` ${s.title}`, el("span", "muted", ` · ${s.location || s.source} · ${s.score.toFixed(2)}`));
+        det.append(sum);
+        if (s.kind === "web") {
+          const a = el("a", "", s.source); a.href = s.source; a.target = "_blank"; a.rel = "noopener";
+          det.append(a);
+        } else {
+          det.append(el("div", "muted", s.source));
+        }
+        det.append(el("pre", "", s.text));
+        wrap.append(det);
+      }
+      return wrap;
+    }
+
     async function send() {
       const text = $("input").value.trim();
       const m = currentModel();
@@ -197,7 +227,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null }),
+          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null, use_knowledge: $("useDocs").checked }),
         });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -210,7 +240,9 @@
           buffer = lines.pop();                       // keep an unfinished line for the next chunk
           for (const line of lines.filter(Boolean)) {
             const ev = JSON.parse(line);
-            if (ev.type === "thinking") {
+            if (ev.type === "sources") {
+              box.append(renderSources(ev.sources));
+            } else if (ev.type === "thinking") {
               if (!thinkingPre) {
                 const det = el("details"); det.append(el("summary", "", "Thinking"));
                 thinkingPre = el("pre"); det.append(thinkingPre); box.prepend(det);
