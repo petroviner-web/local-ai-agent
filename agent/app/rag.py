@@ -43,7 +43,24 @@ def search_query(question: str, history: list[dict]) -> str:
 
 async def retrieve(question: str, history: list[dict]) -> list[dict]:
     hits = await ingest.search(search_query(question, history), settings.rag_top_k)
-    return [h for h in hits if h["score"] >= settings.rag_min_score]
+    hits = [h for h in hits if h["score"] >= settings.rag_min_score]
+    return fit_budget(hits)
+
+
+def fit_budget(hits: list[dict]) -> list[dict]:
+    """Keep the excerpts inside the model's context window (4096 tokens).
+
+    Found by the phase-5 eval: code chunks are split by lines, not characters, so five of them
+    once added up to 5019 tokens and Ollama refused the request. Now every excerpt is cut to
+    rag_excerpt_chars and the best-ranked ones are kept until rag_context_chars is used up."""
+    kept, used = [], 0
+    for h in hits:
+        text = h["text"][: settings.rag_excerpt_chars]
+        if kept and used + len(text) > settings.rag_context_chars:
+            break
+        kept.append({**h, "text": text})
+        used += len(text)
+    return kept
 
 
 def build_messages(history: list[dict], question: str, hits: list[dict] | None) -> list[dict]:

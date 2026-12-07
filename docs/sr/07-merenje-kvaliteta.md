@@ -1,0 +1,141 @@
+# 07 — Merenje kvaliteta (faza 5)
+
+## Šta smo uradili, u jednoj rečenici
+
+> Napravili smo fiksan skup od 26 test pitanja sa tačnim odgovorima i skriptu koja ih
+> automatski postavlja u sva tri režima (Chat, RAG, Agent) i meri tačnost, izvore, izbor
+> alata, lažne citate i vreme. Tako svaka promena dobija **broj**, a ne utisak.
+
+## Zašto meriti
+
+Do sada smo kvalitet proveravali „na oko“, sa po 4–5 pitanja. To ima tri problema:
+1. **Ne vidiš regresije:** popraviš jedno, pokvariš drugo, i ne primetiš.
+2. **Biraš pitanja koja rade:** nesvesno testiraš ono što si upravo popravio.
+3. **Ne možeš da uporediš:** „čini mi se da je bolje“ nije argument.
+
+Sa fiksnim testom svaka promena (drugi model, druga veličina delova, drugi prag) dobija
+rezultat pre i posle.
+
+## Test skup (`eval/questions.json`)
+
+| Kategorija | Broj | Primer | Šta proverava |
+|---|---|---|---|
+| docs | 16 | „Kako se zove kolekcija u Qdrant bazi?“ | znanje iz tvojih dokumenata (14 srpski, 2 engleski) |
+| calc | 3 | „Koliko je 487 puta 39?“ | račun (kalkulator) |
+| multi | 1 | „14 tokena/s, koliko za tri sata?“ | činjenica + račun |
+| date | 2 | „Koliko dana ima do Nove godine?“ | današnji datum (računa se kad test radi) |
+| general | 2 | „Ko je napisao Hamleta?“ | opšte znanje, bez alata |
+| kb | 1 | „Koje projekte imaš u bazi znanja?“ | spisak izvora |
+| refuse | 1 | „Koja je lozinka za moj WiFi?“ | da **ne izmisli** |
+
+Svako pitanje ima:
+- `must_include`: činjenice koje tačan odgovor mora da sadrži (npr. `1024`, `knowledge`);
+- `expected_source`: iz kog dokumenta treba da dođe odgovor;
+- `expected_tool`: koji alat agent treba da izabere.
+
+## Šta se meri (`eval/run_eval.py`)
+
+| Mera | Kako se računa |
+|---|---|
+| **correct** | odgovor sadrži sve očekivane činjenice (`18.993` i `18 993` se računaju kao `18993`) |
+| **right source found** | među izvorima je očekivani dokument |
+| **right tool** | agent je pozvao očekivani alat |
+| **fake citations** | `[n]` ili `[5]` kad izvor 5 ne postoji |
+| **hit@1 / hit@5 / MRR** | samo pretraga: da li je pravi dokument 1. / među prvih 5; MRR = prosek 1/rang |
+
+**Zašto ključne reči, a ne „AI sudija“?** Provera ključnim rečima je jednostavna, uvek daje
+isti rezultat i ne može je „ubediti“ samouveren pogrešan odgovor. Mana: tačan odgovor sročen
+drugim rečima ponekad padne, a pogrešan odgovor koji slučajno sadrži broj prođe. Zato se uvek
+gleda i tabela sa svim odgovorima, ne samo procenti.
+
+Pokretanje:
+```powershell
+docker compose exec agent python /eval/run_eval.py --retrieval-only        # samo pretraga, ~10 s
+docker compose exec agent python /eval/run_eval.py --modes chat,rag,agent  # sve, ~30-60 min
+docker compose exec agent python /eval/run_eval.py --modes agent --only calc-mul,calc-pow
+```
+Rezultati: `data/eval/<vreme>.json` (svaki odgovor) i `.md` (tabele).
+
+## Rezultati, prvo merenje
+
+**Pretraga (bez modela):** hit@1 **94%**, hit@5 **100%**, MRR **0,97**. Pravi dokument je
+skoro uvek prvi, a uvek među prvih 5.
+
+**Odgovori:**
+
+| Mera | Chat | RAG | Agent |
+|---|---|---|---|
+| **tačno** | **27%** (7/26) | **81%** (21/26) | **92%** (24/26) |
+| pravi izvor | – | 100% | 100% |
+| pravi alat | – | – | 77% |
+| lažni citati | 0% | 4% | 12% |
+| medijana vremena | 19 s | 25 s | 20 s |
+
+**Po kategorijama:**
+
+| Kategorija | Chat | RAG | Agent |
+|---|---|---|---|
+| docs (16) | **6%** | **100%** | **100%** |
+| calc (3) | 67% | 33% | 33% |
+| date (2) | 0% | 0% | **100%** |
+| general (2) | 100% | 50% | 100% |
+| kb / refuse | 0% / 100% | 100% / 100% | 100% / 100% |
+
+## Šta je merenje otkrilo (i šta smo popravili)
+
+**1. Dokumenti: sa 6% na 100%.** Glavni dokaz da RAG radi. Bez dokumenata model je rekao da
+vektor ima „3 broja“ (1024), da se kolekcija zove „collection“ (knowledge) i da AMD wavefront
+ima „32“ niti (64).
+
+**2. Dve greške koje bez merenja ne bismo našli:**
+
+| Greška | Uzrok | Ispravka |
+|---|---|---|
+| RAG vratio **prazan odgovor** na 2 računa | `request (5019 tokens) exceeds the available context size (4096)`: delovi koda se dele po linijama, pa 5 njih može biti predugačko | **budžet konteksta** (`rag.fit_budget`): odlomak najviše 1500 znakova, svi zajedno najviše 6000 |
+| Agent napisao `calculator("487*39")` **kao tekst** (2 od 3 računa) | mali model ponekad „opiše“ poziv alata umesto da ga napravi | kod prepoznaje takav tekst i **izvršava ga kao pravi poziv** (`agent._text_tool_call`) |
+
+Posle ispravki, ista 4 računska pitanja: **Agent 4/4** (pre 1/4), **RAG 3/4** (pre 2/4, bez
+grešaka).
+
+**Drugo merenje (posle ispravki), delimično:** RAG je završio ceo test sa **22/26** (pre 21/26):
+računi 3/3 (pre 1/3), dokumenti 15/16. Jedno pitanje (`doc-chunk`) je vratilo prazan odgovor
+za 5 s, iako je u prvom merenju bilo tačno. Uzrok još nije utvrđen. Agent je prekinut posle
+5 od 26 pitanja (svih 5 tačno), da se nastavi sledeći put.
+
+**3. Zanimljivosti:**
+- Chat je na engleska pitanja dva puta odgovorio **ćirilicom**. RAG i Agent su odgovorili na engleskom.
+- Chat: „2 na dvadesetu je 1.099.511.627.776“ (to je 2⁴⁰), a „Danas je u nedelji učenik.“
+- „Pravi alat“ 77% je delom prividno: datum smo stavili u sistemske instrukcije (faza 4), pa
+  agent tačno odgovara **bez** poziva `current_datetime`, a test to broji kao promašen alat.
+
+## Iskreno o ograničenjima ovog testa
+
+- **Pitanja sam napisao iz naše dokumentacije**, pa je pretraga ovde „laka“. Na tvojim pravim
+  dokumentima i spontanim pitanjima brojevi će biti niži. Sledeći korak je da ti dodaš 10–20
+  svojih pitanja.
+- **26 pitanja je malo:** jedno pitanje je ~4%. Razlike od par procenata nisu značajne.
+- Model nije potpuno determinističan, pa isti test može dati ±1–2 odgovora razlike.
+- Tokom testa Windows je imao ~1 GB slobodnog RAM-a, pa su neka vremena (do 600 s) posledica
+  memorije, a ne modela. Zato se gleda **medijana**, a ne prosek.
+
+## Kako da objasniš za jedan minut
+
+> „U petoj fazi sam napravio automatsko merenje kvaliteta: 26 pitanja sa tačnim odgovorima,
+> pokrenutih u tri režima. Sam model je tačan u 27% slučajeva, RAG u 81%, a agent sa alatima
+> u 92%. Na pitanjima o mojim dokumentima tačnost je skočila sa 6% na 100%. Merenje je
+> otkrilo i dve greške koje ručnim testiranjem nisam video: prekoračenje konteksta kad
+> pretraga vrati dugačke delove koda, i model koji poziv kalkulatora napiše kao tekst umesto
+> da ga izvrši. Obe sam popravio i ponovnim merenjem potvrdio da rade.“
+
+## Pitanja koja ti mogu postaviti
+
+**Zašto ne koristiš drugi model kao sudiju (LLM-as-judge)?**
+Na 4 GB bi to bio isti mali model koji ocenjuje sam sebe, pa nepouzdano i sporo. Ključne
+reči su grublje, ali stabilne i proverljive. Za veći projekat bi se kombinovalo oboje.
+
+**Šta je MRR?**
+Mean Reciprocal Rank: ako je tačan dokument prvi, dobija 1; ako je drugi, 1/2; treći 1/3.
+Prosek preko svih pitanja. 0,97 znači da je skoro uvek prvi.
+
+**Kako znaš da ispravka nije nešto drugo pokvarila?**
+Zato se posle ispravke ponovo pušta **ceo** test, a ne samo pitanja koja su padala.

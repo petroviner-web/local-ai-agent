@@ -246,6 +246,8 @@
             if (ev.type === "sources") {
               if (!sourcesBox) { sourcesBox = el("div", "sources"); box.append(sourcesBox); }
               addSources(sourcesBox, ev.sources, ev.append);
+            } else if (ev.type === "content_reset") {
+              content = ""; answer.textContent = "…"; answer.className = "pending";
             } else if (ev.type === "tool_call") {
               if (!stepsBox) { stepsBox = el("div", "steps"); box.insertBefore(stepsBox, answer); }
               const args = Object.entries(ev.arguments || {}).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");

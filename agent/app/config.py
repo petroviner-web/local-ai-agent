@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     rag_top_k: int = 5                     # how many chunks go to the model with each question
     rag_min_score: float = 0.40            # weaker matches are left out (cosine similarity)
     rag_history_messages: int = 6          # earlier messages sent along, to keep the prompt small
+    rag_excerpt_chars: int = 1500          # one excerpt at most (code chunks can be long)
+    rag_context_chars: int = 6000          # all excerpts together (~2000 tokens of the 4096 context)
 
     # Phase 4: agent with tools
     agent_max_steps: int = 5               # tool rounds before the agent must answer

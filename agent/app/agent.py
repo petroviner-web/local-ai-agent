@@ -18,6 +18,7 @@ look at the clock, or answer directly. At most agent_max_steps rounds, so it can
 """
 
 import json
+import re
 from collections.abc import AsyncIterator
 
 from . import ingest, ollama_client, rag, tools
@@ -85,17 +86,28 @@ async def run(model: str, history: list[dict], question: str, think: bool | None
         content, calls = "", []
         last_round = step == settings.agent_max_steps - 1
         # In the last round no tools are offered, so the model has to answer with what it has.
+        done_event = None
         async for event in ollama_client.chat_stream(model, messages, think, None if last_round else tools.TOOL_SPECS):
             if event["type"] == "tool_calls":
                 calls += event["calls"]
             elif event["type"] == "content":
                 content += event["text"]
                 yield event
-            elif event["type"] == "done" and calls:
-                continue                         # stats only for the final answer
+            elif event["type"] == "done":
+                done_event = event               # held back: only the final answer gets stats
             else:
-                yield event                      # thinking, done, error
+                yield event                      # thinking, error
+
+        if not calls and not last_round:
+            # Found by the phase-5 eval: the model sometimes *writes* calculator("487*39") as its
+            # answer instead of making a real tool call. Treat such text as the call it meant.
+            calls = _text_tool_call(content)
+            if calls:
+                yield {"type": "content_reset"}  # the page clears the half-shown text
+                content = ""
         if not calls:
+            if done_event:
+                yield done_event
             return                               # the model answered: finished
 
         # Remember what the model asked for, then add one "tool" message per call with the result.
@@ -131,6 +143,23 @@ async def _run_tool(name: str, args: dict, first_number: int) -> tuple[str, list
         return f"Error: there is no tool called {name}", []
     except Exception as exc:                     # a failing tool is reported to the model, not a crash
         return f"Error while running {name}: {exc}", []
+
+
+_ARG_NAME = {"calculator": "expression", "search_documents": "query"}
+_TEXT_CALL = re.compile(
+    r"^\W*(calculator|search_documents|current_datetime|list_sources)\s*\(\s*(?:\w+\s*=\s*)?[\"']?(.*?)[\"']?\s*\)\W*$",
+    re.DOTALL,
+)
+
+
+def _text_tool_call(content: str) -> list[dict]:
+    """If the whole answer is just a tool call written as text, turn it into a real call."""
+    match = _TEXT_CALL.match(content.strip())
+    if not match:
+        return []
+    name, arg = match.group(1), match.group(2).strip()
+    args = {_ARG_NAME[name]: arg} if name in _ARG_NAME else {}
+    return [{"function": {"name": name, "arguments": args}}]
 
 
 def _sources_event(hits: list[dict], first_number: int) -> dict:

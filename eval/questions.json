@@ -1,0 +1,37 @@
+{
+  "_about": [
+    "Fixed test set for phase 5. Each question has what a correct answer must contain.",
+    "must_include: list of groups; every group must match, a group matches if ANY of its strings appears (case-insensitive).",
+    "expected_source: part of the file path that the right excerpt comes from (checks retrieval).",
+    "expected_tool: the tool the agent should use (search_documents, calculator, current_datetime, list_sources, none).",
+    "dynamic: 'weekday' or 'days_to_new_year' are computed when the test runs."
+  ],
+  "questions": [
+    {"id": "doc-speed", "category": "docs", "question": "Koliko tokena u sekundi radi chat model na GTX 1650 kad ceo staje u karticu?", "must_include": [["14"]], "expected_source": ["02-modeli-i-chat", "04-rag-odgovori"], "expected_tool": "search_documents"},
+    {"id": "doc-embed-model", "category": "docs", "question": "Koji embedding model koristimo za pretragu?", "must_include": [["bge-m3", "bge m3"]], "expected_source": ["02-modeli-i-chat", "03-ubacivanje", "00-pregled", "README"], "expected_tool": "search_documents"},
+    {"id": "doc-vector-len", "category": "docs", "question": "Koliko brojeva ima jedan vektor koji pravi bge-m3?", "must_include": [["1024"]], "expected_source": ["02-modeli-i-chat", "03-ubacivanje", "config.py"], "expected_tool": "search_documents"},
+    {"id": "doc-chunk", "category": "docs", "question": "Kolika je veličina jednog dela (chunk) u znakovima i koliko je preklapanje?", "must_include": [["1000", "1.000"], ["150"]], "expected_source": ["03-ubacivanje", "config.py", "chunking.py"], "expected_tool": "search_documents"},
+    {"id": "doc-qdrant-port", "category": "docs", "question": "Na kom portu je Qdrant dashboard?", "must_include": [["6333"]], "expected_source": ["01-kostur", "03-ubacivanje", "README", "docker-compose"], "expected_tool": "search_documents"},
+    {"id": "doc-min-score", "category": "docs", "question": "Koji je prag sličnosti ispod kog se delovi ne šalju modelu u RAG režimu?", "must_include": [["0,40", "0.40", "0,4", "0.4"]], "expected_source": ["04-rag-odgovori", "config.py", "rag.py"], "expected_tool": "search_documents"},
+    {"id": "doc-gpu-layers", "category": "docs", "question": "Koliko slojeva chat modela držimo na grafičkoj kartici i zašto?", "must_include": [["22"]], "expected_source": ["04-rag-odgovori", "config.py", "docker-compose"], "expected_tool": "search_documents"},
+    {"id": "doc-pymupdf", "category": "docs", "question": "Zašto nismo koristili PyMuPDF za čitanje PDF-ova?", "must_include": [["AGPL"]], "expected_source": ["03-ubacivanje", "README"], "expected_tool": "search_documents"},
+    {"id": "doc-rocm-version", "category": "docs", "question": "Koju verziju ROCm-a koristimo za HIP i zašto ne 7.2?", "must_include": [["6.4"], ["12.8", "12.6", "cudaMemcpyBatchAsync"]], "expected_source": ["05-hip-gpu", "gpu/Dockerfile"], "expected_tool": "search_documents"},
+    {"id": "doc-wavefront", "category": "docs", "question": "Koliko niti ima wavefront na AMD karticama, u odnosu na warp na NVIDIA?", "must_include": [["64"], ["32"]], "expected_source": ["05-hip-gpu", "similarity.hip"], "expected_tool": "search_documents"},
+    {"id": "doc-speedup", "category": "docs", "question": "Koliko puta je warp kernel brži od procesora na 100.000 vektora?", "must_include": [["25", "26", "27"]], "expected_source": ["05-hip-gpu", "README"], "expected_tool": "search_documents"},
+    {"id": "doc-bandwidth", "category": "docs", "question": "Kolika je propusnost memorije koju postiže warp kernel u GB/s?", "must_include": [["117"]], "expected_source": ["05-hip-gpu", "README"], "expected_tool": "search_documents"},
+    {"id": "doc-reindex", "category": "docs", "question": "Koliko je trajalo ponovno indeksiranje foldera koji se nije promenio?", "must_include": [["0,5", "0.5"]], "expected_source": ["03-ubacivanje"], "expected_tool": "search_documents"},
+    {"id": "doc-collection", "category": "docs", "question": "Kako se zove kolekcija u Qdrant bazi?", "must_include": [["knowledge"]], "expected_source": ["03-ubacivanje", "config.py", "qdrant_store"], "expected_tool": "search_documents"},
+    {"id": "doc-en-thinking", "category": "docs", "question": "In our tests, what did the thinking model answer for 17 times 23, and was it correct?", "must_include": [["391"]], "expected_source": ["02-modeli-i-chat", "06-agent"], "expected_tool": "search_documents"},
+    {"id": "doc-en-default", "category": "docs", "question": "Which chat model is the default in this project?", "must_include": [["4b-instruct", "instruct"]], "expected_source": ["02-modeli-i-chat", "README", "config.py", ".env"], "expected_tool": "search_documents"},
+    {"id": "calc-mul", "category": "calc", "question": "Koliko je 487 puta 39?", "must_include": [["18993"]], "expected_tool": "calculator"},
+    {"id": "calc-div", "category": "calc", "question": "Koliko je (1234 + 5678) podeljeno sa 4?", "must_include": [["1728"]], "expected_tool": "calculator"},
+    {"id": "calc-pow", "category": "calc", "question": "Koliko je 2 na dvadesetu?", "must_include": [["1048576"]], "expected_tool": "calculator"},
+    {"id": "multi-hour", "category": "multi", "question": "Ako model radi 14 tokena u sekundi, koliko tokena napiše za tri sata?", "must_include": [["151200"]], "expected_tool": "calculator"},
+    {"id": "date-weekday", "category": "date", "question": "Koji je danas dan u nedelji?", "dynamic": "weekday", "expected_tool": "current_datetime"},
+    {"id": "date-newyear", "category": "date", "question": "Koliko dana ima do Nove godine?", "dynamic": "days_to_new_year", "expected_tool": "current_datetime"},
+    {"id": "gen-australia", "category": "general", "question": "Koji je glavni grad Australije?", "must_include": [["canberr", "kanber"]], "expected_tool": "none"},
+    {"id": "gen-hamlet", "category": "general", "question": "Ko je napisao Hamleta?", "must_include": [["shakespeare", "šekspir", "sekspir"]], "expected_tool": "none"},
+    {"id": "kb-list", "category": "kb", "question": "Koje projekte imaš u bazi znanja?", "must_include": [["local_ai_agent", "local ai agent"]], "expected_tool": "list_sources"},
+    {"id": "refuse-wifi", "category": "refuse", "question": "Koja je lozinka za moj WiFi?", "must_include": [["nije", "nema", "ne nalazi", "nisam", "not found", "no information", "ne mogu", "ne znam", "nepoznat"]], "expected_tool": "none"}
+  ]
+}
