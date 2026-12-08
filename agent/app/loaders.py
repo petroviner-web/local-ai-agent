@@ -23,6 +23,12 @@ CODE_EXT = {
 }
 CODE_NAMES = {"Dockerfile", "Makefile", "CMakeLists.txt", "docker-compose.yml"}
 DOC_EXT = {".pdf": "pdf", ".docx": "docx"}
+# Audio and video: transcribed by the whisper service, then chunked with timestamps.
+MEDIA_EXT = {
+    ".mp3": "audio", ".wav": "audio", ".m4a": "audio", ".ogg": "audio", ".flac": "audio", ".opus": "audio",
+    ".mp4": "video", ".mkv": "video", ".webm": "video", ".mov": "video", ".avi": "video",
+}
+MAX_MEDIA_BYTES = 4_000_000_000
 
 # Folders that hold dependencies, build output or tool caches, not your own content.
 SKIP_DIRS = {
@@ -63,6 +69,8 @@ def kind_of(path: Path) -> str | None:
     ext = path.suffix.lower()
     if ext in DOC_EXT:
         return DOC_EXT[ext]
+    if ext in MEDIA_EXT:
+        return MEDIA_EXT[ext]
     if ext in PROSE_EXT:
         return PROSE_EXT[ext]
     if ext in CODE_EXT or path.name in CODE_NAMES:
@@ -148,7 +156,7 @@ def load_docx(path: Path, source: str) -> Document:
 def load_file(path: Path, source: str) -> Document | None:
     """Load one file; None means it is not a supported, readable file."""
     kind = kind_of(path)
-    if kind is None:
+    if kind is None or kind in ("audio", "video"):   # media goes through load_media (async, Whisper)
         return None
     if kind in ("pdf", "docx"):
         if path.stat().st_size > MAX_DOC_BYTES:
@@ -169,6 +177,53 @@ def load_file(path: Path, source: str) -> Document | None:
     doc = Document(source, path.name, "code")
     for start, end, chunk in split_code(text):
         doc.chunks.append({"text": f"File: {source} (lines {start}-{end})\n\n{chunk}", "start_line": start, "end_line": end})
+    return doc
+
+
+def clock(seconds: float) -> str:
+    """125.4 -> '2:05', 3725 -> '1:02:05'"""
+    s = int(seconds)
+    h, m, s = s // 3600, s % 3600 // 60, s % 60
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+async def load_media(path: Path, source: str) -> Document | None:
+    """Audio/video -> Whisper (GPU) -> timed segments -> chunks that remember start and end time.
+
+    Segments are short (a sentence or two), so neighbouring ones are joined until a chunk is
+    about media_chunk_chars characters, and each chunk repeats the last segment of the previous
+    one (overlap). Each chunk starts with its time range, so the model and the page can say
+    "meeting.mp4 @ 12:34-13:10".
+
+    Why smaller than for documents (found by the eval): speech changes topic quickly. With
+    1000-character chunks a 1-minute meeting became one chunk about four topics, its vector a
+    blurry average, and questions about one topic scored too low to be found.
+    """
+    from . import whisper_client                    # imported here: only needed for media files
+
+    if path.stat().st_size > MAX_MEDIA_BYTES:
+        return None
+    result = await whisper_client.transcribe_path(str(path.resolve()), device="cuda")
+    doc = Document(source, f"{path.name} ({clock(result['duration'])}, {result['language']})", MEDIA_EXT[path.suffix.lower()])
+    current: list[dict] = []
+
+    def flush() -> None:
+        if not current:
+            return
+        start, end = current[0]["start"], current[-1]["end"]
+        text = " ".join(seg["text"] for seg in current)
+        doc.chunks.append({"text": f"{path.name} @ {clock(start)}-{clock(end)}\n\n{text}",
+                           "start_sec": start, "end_sec": end})
+        last = current[-1]
+        current.clear()
+        current.append(last)                        # overlap: the next chunk starts with this segment
+
+    for seg in result["segments"]:
+        if len(current) > 1 and sum(len(s["text"]) for s in current) + len(seg["text"]) > settings.media_chunk_chars:
+            flush()
+        current.append(seg)
+    if len(current) > 1 or not doc.chunks:          # not just the overlap segment left over
+        flush()
     return doc
 
 

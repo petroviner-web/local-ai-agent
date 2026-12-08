@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import agent, knowledge, ollama_client, rag
+from . import agent, knowledge, ollama_client, rag, whisper_client
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -60,6 +60,11 @@ async def health() -> JSONResponse:
             "ollama": await _check_ollama(client),
             "qdrant": await _check_qdrant(client),
         }
+    try:
+        w = await whisper_client.health()
+        services["whisper"] = {"ok": True, "gpu": w["cuda_devices"] > 0, "loaded": w["loaded"]}
+    except Exception as exc:
+        services["whisper"] = {"ok": False, "error": str(exc) or type(exc).__name__}
     ok = all(s["ok"] for s in services.values())
     return JSONResponse(
         {"status": "ok" if ok else "degraded", "services": services},

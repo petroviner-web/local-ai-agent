@@ -26,6 +26,7 @@
     .msg details { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.88rem; }
     .msg details pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0 0; }
     .pending { color: var(--muted); }
+    #mic.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
     .steps { margin-bottom: 0.5rem; padding: 0.4rem 0.6rem; background: var(--bg); border-radius: 6px; white-space: normal; font-size: 0.82rem; font-family: ui-monospace, Consolas, monospace; }
     .step { margin: 0.15rem 0; }
     .sources { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); white-space: normal; font-size: 0.85rem; }
@@ -92,7 +93,8 @@
   <section class="view" id="chatView">
     <main id="log"><p class="empty">Ask something. "Documents" answers from your files with sources [1], [2]…; "Agent" decides itself when to search, calculate or check the date.</p></main>
     <footer>
-      <textarea id="input" placeholder="Ask something… (Enter = send, Shift+Enter = new line)"></textarea>
+      <textarea id="input" placeholder="Ask something… (Enter = send, Shift+Enter = new line, 🎤 = speak)"></textarea>
+      <button id="mic" title="Speak your question (click again to stop)">🎤</button>
       <button id="send" class="primary">Send</button>
     </footer>
   </section>
@@ -287,6 +289,35 @@
     $("reset").addEventListener("click", () => {
       history = [];
       $("log").replaceChildren(el("p", "empty", "New chat. Pick a model and ask something."));
+    });
+
+    // ------------------------------------------------------------ microphone
+    // Click 🎤: the browser records (MediaRecorder); click again: the recording goes to
+    // /api/transcribe (Whisper on the CPU) and the text lands in the question box to check and send.
+    let recorder = null, chunks = [];
+    $("mic").addEventListener("click", async () => {
+      if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (err) { alert("Microphone not available: " + err.message); return; }
+      chunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        $("mic").textContent = "…"; $("mic").disabled = true;
+        const form = new FormData();
+        form.append("file", new Blob(chunks, { type: recorder.mimeType }), "voice.webm");
+        try {
+          const r = await api("/api/transcribe", { method: "POST", body: form });
+          $("input").value = ($("input").value + " " + r.text).trim();
+          $("input").title = `Whisper: ${r.language}, ${r.duration}s of audio in ${r.seconds}s (${r.device})`;
+          $("input").focus();
+        } catch (err) { alert(err.message); }
+        finally { $("mic").textContent = "🎤"; $("mic").disabled = false; $("mic").classList.remove("rec"); }
+      };
+      recorder.start();
+      $("mic").textContent = "■"; $("mic").classList.add("rec");
     });
 
     // ------------------------------------------------------------ tabs

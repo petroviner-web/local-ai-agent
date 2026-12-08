@@ -6,6 +6,7 @@ We use plain HTTP (httpx) instead of an SDK so every request is visible:
   POST /api/chat  -> generate an answer; with stream=true Ollama sends one JSON object per line
 """
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 
@@ -33,6 +34,22 @@ async def list_chat_models() -> list[dict]:
                 }
             )
     return sorted(models, key=lambda x: x["name"])
+
+
+async def unload_all() -> list[str]:
+    """Ask Ollama to free every loaded model (keep_alive = 0) and wait until the GPU memory is free.
+    Used before Whisper needs the GPU; Ollama reloads a model by itself when it is next used."""
+    async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(10.0, read=120.0)) as client:
+        loaded = [m["name"] for m in (await client.get("/api/ps")).json().get("models", [])]
+        for name in loaded:
+            r = await client.post("/api/generate", json={"model": name, "keep_alive": 0})
+            if r.status_code != 200:     # embedding-only models do not "generate"
+                await client.post("/api/embed", json={"model": name, "input": "", "keep_alive": 0})
+        for _ in range(60):              # unloading takes a moment
+            if not (await client.get("/api/ps")).json().get("models"):
+                break
+            await asyncio.sleep(0.5)
+    return loaded
 
 
 async def embed(texts: list[str]) -> list[list[float]]:

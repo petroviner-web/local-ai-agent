@@ -51,6 +51,7 @@ services:
       # Inside the compose network, containers reach each other by service name.
       - OLLAMA_URL=http://ollama:11434
       - QDRANT_URL=http://qdrant:6333
+      - WHISPER_URL=http://whisper:9000
       - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct}   # default; the page lets you pick any downloaded model
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
       - CHAT_GPU_LAYERS=${CHAT_GPU_LAYERS:-22}    # see config.py: leaves GPU room for bge-m3
@@ -67,6 +68,26 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_started
+    restart: unless-stopped
+
+  whisper:
+    build: ./whisper
+    ports:
+      - "127.0.0.1:9000:9000"                # speech-to-text API (the agent uses it inside the network)
+    volumes:
+      - ./data/models:/models                # Whisper model files (large-v3-turbo, copied from StefClip)
+      - ./data:/data:ro                      # the same files the agent sees, read-only
+      - ${HOST_PROJECTS_DIR:-./data/projects}:/projects:ro
+    environment:
+      - WHISPER_GPU_MODEL=large-v3-turbo
+      - WHISPER_CPU_MODEL=${WHISPER_CPU_MODEL:-large-v3-turbo}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     restart: unless-stopped
 
   # Optional GPU playground (CUDA + HIP). Not started by `docker compose up`; run it with:

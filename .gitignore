@@ -4,6 +4,7 @@
 # Your private documents never go to GitHub
 data/*
 !data/.gitkeep
+!data/.noindex
 !data/inbox/
 data/inbox/*
 !data/inbox/.gitkeep

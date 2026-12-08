@@ -44,6 +44,9 @@ Examples:
 - "Who wrote Hamlet?" -> answer directly
 
 Citations: write [n] only for excerpts that search_documents actually returned, never otherwise.
+Copy dates, numbers and names exactly as written in the excerpts; when answering in another
+language, translate the words around them, never the numbers (e.g. "Wednesday, December 16th" ->
+"sreda, 16. decembar").
 If the tools do not give the answer, say so. Be concise."""
 
 

@@ -28,6 +28,7 @@ flowchart LR
 |-----------|------|
 | `ollama` | Runs the chat model and the embedding model locally, on the NVIDIA GPU |
 | `qdrant` | Vector database; dashboard at http://localhost:6333/dashboard |
+| `whisper` | Speech-to-text (faster-whisper) for audio/video files and the 🎤 button |
 | `agent`  | Our code: ingestion, retrieval, the agent loop and the web chat at http://localhost:8000 |
 
 The agent code deliberately uses no LLM framework (no LangChain / LlamaIndex): it talks
@@ -51,6 +52,9 @@ docker compose exec ollama ollama pull bge-m3              # embedding model
 docker compose exec ollama ollama pull qwen3:4b            # optional: "thinking" model
 ```
 
+The `whisper` service downloads the Whisper `large-v3-turbo` model (~1.5 GB) into `data/models`
+the first time it transcribes something (or copy an existing faster-whisper model cache there).
+
 To index your own code projects, set `HOST_PROJECTS_DIR` in `.env` (mounted read-only).
 Then use the **Knowledge** tab to upload files, add web pages or index a folder, and try the
 test search.
@@ -67,7 +71,8 @@ Raw status: http://localhost:8000/health.
 - [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`docs/sr/05-hip-gpu-pretraga.md`](docs/sr/05-hip-gpu-pretraga.md))
 - [x] **4. Agent:** tool calling loop (search_documents, safe AST calculator, current_datetime, list_sources), steps shown above the answer; measured small-model tool-selection failures and fixed them (few-shot rules, relevance-gated automatic first search, date in the system prompt)
 - [x] **5. Evaluation:** fixed 26-question set + runner (`eval/`): answer accuracy, retrieval hit@k/MRR, tool choice, fake citations, latency. Model alone 27% → RAG 85% → agent **26/26**; on questions about the user's documents 6% → 100%. The eval exposed two bugs (context overflow from long code chunks, tool calls written as text), both fixed and re-measured
-- [ ] **Next:** Whisper (audio/video into the knowledge base with timestamps, voice questions), user-written test questions
+- [x] **6. Speech (Whisper):** separate `whisper` service (faster-whisper large-v3-turbo, int8, GPU): audio/video indexed with timestamps ("meeting.wav @ 0:32–0:55"), 🎤 voice questions (~3.5 s per question once loaded); chat model, embedding model and Whisper share the 4 GB GPU. Eval on audio questions: one big transcript chunk → 1/4, smaller transcript chunks → 4/4
+- [ ] **Next:** user-written test questions, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
@@ -80,6 +85,9 @@ Raw status: http://localhost:8000/health.
 | [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
 | FastAPI, Uvicorn, HTTPX, Pydantic, python-multipart | MIT / BSD / Apache 2.0 |
 | pypdf, python-docx, trafilatura | BSD / MIT / Apache 2.0 |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper), Whisper large-v3-turbo weights | MIT |
+| PyAV, CTranslate2 | BSD / MIT |
+| NVIDIA cuBLAS / cuDNN (pip wheels in the `whisper` image) | NVIDIA software licence |
 | `gpu/`: [nvidia/cuda](https://hub.docker.com/r/nvidia/cuda) base image | NVIDIA Deep Learning Container License |
 | `gpu/`: HIP headers, hipcc, hipify (ROCm 6.4) | MIT |
 

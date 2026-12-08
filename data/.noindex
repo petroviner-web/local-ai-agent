@@ -1,0 +1,2 @@
+This folder holds the agent's own private data (uploads, models, eval results, catalogue).
+A ".noindex" file tells the indexer to skip the folder when the project itself is indexed.

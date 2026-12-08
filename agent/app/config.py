@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     qdrant_url: str = "http://localhost:6333"
+    whisper_url: str = "http://localhost:9000"   # speech-to-text service
     chat_model: str = "qwen3:4b-instruct"  # default; the web page lets you pick any downloaded model
     embed_model: str = "bge-m3"
     embed_dim: int = 1024                  # length of a bge-m3 vector
@@ -22,6 +23,7 @@ class Settings(BaseSettings):
 
     chunk_size: int = 1000                 # characters per chunk (~200-300 tokens)
     chunk_overlap: int = 150
+    media_chunk_chars: int = 400           # transcripts: smaller, speech changes topic quickly
     embed_batch: int = 16                  # chunks sent to the embedding model per request
 
     # GPU memory budget (4 GB card). RAG uses two models per question; both must stay loaded,

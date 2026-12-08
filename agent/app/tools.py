@@ -148,7 +148,7 @@ def knowledge_overview(max_titles: int = 30) -> str:
         parts = s["source"].split("/")
         group = "/".join(parts[:2]) if parts[0] in ("projects", "inbox") else "web pages"
         groups[group] = groups.get(group, 0) + 1
-        if s["kind"] in ("markdown", "pdf", "docx", "web") and len(titles) < max_titles:
+        if s["kind"] in ("markdown", "pdf", "docx", "web", "audio", "video") and len(titles) < max_titles:
             # File names say more than first headings ("05-hip-gpu-pretraga.md" vs "Šta smo uradili").
             titles.append(s["title"] if s["kind"] == "web" else parts[-1])
     lines = [f"- {g}: {n} files" for g, n in sorted(groups.items())]

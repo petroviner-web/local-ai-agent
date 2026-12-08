@@ -15,13 +15,14 @@ import re
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from . import ingest, qdrant_store
+from . import ingest, qdrant_store, whisper_client
 from .config import settings
 from .loaders import kind_of
 
 router = APIRouter(prefix="/api")
 
 MAX_UPLOAD_BYTES = 50_000_000
+MAX_MEDIA_UPLOAD_BYTES = 2_000_000_000
 
 
 @router.get("/folders")
@@ -59,13 +60,21 @@ async def ingest_upload(files: list[UploadFile]) -> dict:
     saved = []
     for f in files:
         name = re.sub(r"[^\w.\- ]", "_", f.filename or "upload").strip() or "upload"
-        data = await f.read()
-        if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, f"{name} is larger than 50 MB")
-        if kind_of(target / name) is None:
+        kind = kind_of(target / name)
+        if kind is None:
             raise HTTPException(415, f"{name}: unsupported file type")
-        (target / name).write_bytes(data)       # the file stays in data/inbox/uploads
-        saved.append(target / name)
+        limit = MAX_MEDIA_UPLOAD_BYTES if kind in ("audio", "video") else MAX_UPLOAD_BYTES
+        # Written to disk in 1 MB pieces: a video must not be held in memory as a whole.
+        written = 0
+        with open(target / name, "wb") as out:
+            while chunk := await f.read(1024 * 1024):
+                written += len(chunk)
+                if written > limit:
+                    out.close()
+                    (target / name).unlink(missing_ok=True)
+                    raise HTTPException(413, f"{name} is larger than {limit // 1_000_000} MB")
+                out.write(chunk)
+        saved.append(target / name)             # the file stays in data/inbox/uploads
     try:
         ingest.start_files(saved, f"upload: {', '.join(p.name for p in saved)}")
     except RuntimeError as exc:
@@ -104,6 +113,19 @@ async def delete_source(sid: str) -> dict:
     if not await ingest.remove_source(sid):
         raise HTTPException(404, "Unknown source")
     return {"deleted": sid}
+
+
+@router.post("/transcribe")
+async def transcribe(file: UploadFile, language: str | None = None) -> dict:
+    """Microphone button: a short recording from the browser -> text for the question box."""
+    data = await file.read()
+    if len(data) > 25_000_000:
+        raise HTTPException(413, "recording too long")
+    try:
+        result = await whisper_client.transcribe_upload(data, file.filename or "voice.webm", language)
+    except Exception as exc:
+        raise HTTPException(502, f"speech-to-text failed: {exc}") from exc
+    return {k: result[k] for k in ("text", "language", "duration", "seconds", "device", "model")}
 
 
 @router.get("/search")

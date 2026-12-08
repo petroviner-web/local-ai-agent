@@ -32,6 +32,10 @@
     {"id": "gen-australia", "category": "general", "question": "Koji je glavni grad Australije?", "must_include": [["canberr", "kanber"]], "expected_tool": "none"},
     {"id": "gen-hamlet", "category": "general", "question": "Ko je napisao Hamleta?", "must_include": [["shakespeare", "šekspir", "sekspir"]], "expected_tool": "none"},
     {"id": "kb-list", "category": "kb", "question": "Koje projekte imaš u bazi znanja?", "must_include": [["local_ai_agent", "local ai agent"]], "expected_tool": "list_sources"},
+    {"id": "media-deadline", "category": "media", "question": "Za koji dan je na sastanku pomeren rok za mobilnu aplikaciju?", "must_include": [["16"], ["sred", "srijed", "wednesday"]], "expected_source": ["sastanak.wav"], "expected_tool": "search_documents"},
+    {"id": "media-backups", "category": "media", "question": "Koliko dana se čuvaju kopije noćnih bekapa, prema sastanku?", "must_include": [["30"]], "expected_source": ["sastanak.wav"], "expected_tool": "search_documents"},
+    {"id": "media-tests", "category": "media", "question": "How many automatic tests should every new feature get, according to the meeting?", "must_include": [["5", "five", "pet"]], "expected_source": ["sastanak.wav"], "expected_tool": "search_documents"},
+    {"id": "media-budget-rsd", "category": "media", "question": "Koliki je budžet za novi server sa sastanka u dinarima, ako je evro 117 dinara?", "must_include": [["140400"]], "expected_source": ["sastanak.wav"], "expected_tool": "search_documents"},
     {"id": "refuse-wifi", "category": "refuse", "question": "Koja je lozinka za moj WiFi?", "must_include": [["nije", "nema", "ne nalazi", "nisam", "not found", "no information", "ne mogu", "ne znam", "nepoznat"]], "expected_tool": "none"}
   ]
 }

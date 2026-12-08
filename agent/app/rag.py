@@ -19,10 +19,15 @@ Rules:
 2. Cite every excerpt you use with its number in square brackets, for example [1] or [2][3].
 3. If the excerpts do not contain the answer, say clearly that you did not find it in the documents.
    Only then may you add general knowledge, and say that it is general knowledge.
-4. Be concise and do not invent file names, numbers or settings."""
+4. Be concise and do not invent file names, numbers or settings.
+5. Copy dates, numbers and names exactly as they are written in the excerpts. When you answer in
+   another language, translate the words around them, never the numbers themselves."""
 
 
 def location(hit: dict) -> str:
+    if hit.get("start_sec") is not None:              # audio / video: time range
+        from .loaders import clock
+        return f"@ {clock(hit['start_sec'])}-{clock(hit['end_sec'])}"
     if hit.get("page"):
         return f"page {hit['page']}"
     if hit.get("start_line"):

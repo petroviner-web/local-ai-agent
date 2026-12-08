@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import ollama_client, qdrant_store
 from .config import settings
-from .loaders import SKIP_DIRS, Document, kind_of, load_file, load_url
+from .loaders import SKIP_DIRS, Document, kind_of, load_file, load_media, load_url
 
 MAX_FILES_PER_JOB = 3000
 
@@ -68,6 +68,10 @@ def list_files(folder: Path) -> list[Path]:
     """Supported files under a folder, skipping dependency/build folders and secrets."""
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
+        # A folder with a ".noindex" file in it is private: skip it and everything below.
+        if ".noindex" in filenames:
+            dirnames[:] = []
+            continue
         # Prune in place so os.walk never even enters node_modules, .git, build...
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(filenames):
@@ -75,6 +79,12 @@ def list_files(folder: Path) -> list[Path]:
             if kind_of(path):
                 found.append(path)
     return found
+
+
+def _file_hash(path: Path) -> str:
+    """SHA-256 read in pieces: a 2 GB video must not be loaded into memory at once."""
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def source_name(path: Path) -> str:
@@ -156,13 +166,16 @@ async def _run_files(files: list[Path]) -> None:
             name = source_name(path)
             job["current"] = name
             try:
-                content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                content_hash = await asyncio.to_thread(_file_hash, path)
                 sid = source_id(name)
                 if cat.get(sid, {}).get("content_hash") == content_hash:
                     job["unchanged"] += 1
                     continue
-                # PDF parsing is slow, plain CPU work: run it in a thread so the web page stays responsive.
-                doc = await asyncio.to_thread(load_file, path, name)
+                if kind_of(path) in ("audio", "video"):
+                    doc = await load_media(path, name)     # Whisper on the GPU: can take minutes
+                else:
+                    # PDF parsing is slow, plain CPU work: run it in a thread so the web page stays responsive.
+                    doc = await asyncio.to_thread(load_file, path, name)
                 if doc is None or not doc.chunks:
                     job["skipped"] += 1
                     continue

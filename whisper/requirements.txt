@@ -1,0 +1,14 @@
+# Speech-to-text: Whisper re-implemented on CTranslate2 (fast, int8 on GPU and CPU). MIT licence.
+faster-whisper>=1.1,<2.0
+# PyAV decodes audio/video. Pinned below 19: av 19 removed the `metadata_errors` argument that
+# faster-whisper 1.2 still passes ("open() got an unexpected keyword argument"). 18.1 works in StefClip.
+av>=12,<19
+
+# Small web server so the agent can call it over HTTP
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
+python-multipart>=0.0.9
+
+# CUDA 12 runtime libraries for CTranslate2 on NVIDIA GPUs (no CUDA base image needed)
+nvidia-cublas-cu12>=12,<13
+nvidia-cudnn-cu12>=9,<10
