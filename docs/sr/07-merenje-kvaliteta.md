@@ -97,10 +97,37 @@ ima „32“ niti (64).
 Posle ispravki, ista 4 računska pitanja: **Agent 4/4** (pre 1/4), **RAG 3/4** (pre 2/4, bez
 grešaka).
 
-**Drugo merenje (posle ispravki), delimično:** RAG je završio ceo test sa **22/26** (pre 21/26):
-računi 3/3 (pre 1/3), dokumenti 15/16. Jedno pitanje (`doc-chunk`) je vratilo prazan odgovor
-za 5 s, iako je u prvom merenju bilo tačno. Uzrok još nije utvrđen. Agent je prekinut posle
-5 od 26 pitanja (svih 5 tačno), da se nastavi sledeći put.
+## Rezultati, drugo merenje (posle ispravki)
+
+| Mera | Chat* | RAG | Agent |
+|---|---|---|---|
+| **tačno** | **27%** (7/26) | **85%** (22/26) | **100%** (26/26) |
+| pravi izvor | – | 100% | 100% |
+| pravi alat | – | – | 85% (pre 77%) |
+| lažni citati | 0% | 4% | 8% (pre 12%) |
+| medijana vremena | 19 s | 25 s | **18 s** |
+
+\* Chat se nije menjao ispravkama, pa su brojevi iz prvog merenja.
+
+| Kategorija | Chat | RAG | Agent |
+|---|---|---|---|
+| docs (16) | 6% | 94% | **100%** |
+| calc (3) | 67% | **100%** (pre 33%) | **100%** (pre 33%) |
+| date (2) | 0% | 0% | 100% |
+| general (2) | 100% | 50% | 100% |
+| kb / refuse | 0% / 100% | 100% / 100% | 100% / 100% |
+
+Napomene:
+- RAG je u drugom merenju na `doc-chunk` vratio prazan odgovor za 5 s. Ponovljeno sledećeg
+  dana, sa više slobodnog RAM-a, isto pitanje je tačno (38 s). Bila je to prolazna greška pod
+  nedostatkom memorije. Skripta sada odmah ispisuje svaku grešku, da se ne izgubi ako se test prekine.
+- Agent je odgovorio „Danas je učitano: Tuesday [1]“. Test to broji kao tačno (dan je tačan),
+  ali odgovor je loš: dan na engleskom, čudna rečenica i lažni citat. Zato se uvek gleda i
+  tabela sa svim odgovorima.
+- Agent je pozvao kalkulator za sva tri računa, jednom preko teksta koji je kod prepoznao.
+
+**Zaključak:** za ovaj projekat **Agent režim je najbolji**: najtačniji i čak najbrži po
+medijani. RAG je i dalje koristan kad želiš predvidljivost (uvek tačno jedna pretraga).
 
 **3. Zanimljivosti:**
 - Chat je na engleska pitanja dva puta odgovorio **ćirilicom**. RAG i Agent su odgovorili na engleskom.
@@ -121,11 +148,11 @@ za 5 s, iako je u prvom merenju bilo tačno. Uzrok još nije utvrđen. Agent je 
 ## Kako da objasniš za jedan minut
 
 > „U petoj fazi sam napravio automatsko merenje kvaliteta: 26 pitanja sa tačnim odgovorima,
-> pokrenutih u tri režima. Sam model je tačan u 27% slučajeva, RAG u 81%, a agent sa alatima
-> u 92%. Na pitanjima o mojim dokumentima tačnost je skočila sa 6% na 100%. Merenje je
-> otkrilo i dve greške koje ručnim testiranjem nisam video: prekoračenje konteksta kad
-> pretraga vrati dugačke delove koda, i model koji poziv kalkulatora napiše kao tekst umesto
-> da ga izvrši. Obe sam popravio i ponovnim merenjem potvrdio da rade.“
+> pokrenutih u tri režima. Sam model je tačan u 27% slučajeva. Na pitanjima o mojim
+> dokumentima tačnost je skočila sa 6% na 100% zahvaljujući RAG-u. Merenje je otkrilo i dve
+> greške koje ručnim testiranjem nisam video: prekoračenje konteksta kad pretraga vrati
+> dugačke delove koda, i model koji poziv kalkulatora napiše kao tekst umesto da ga izvrši.
+> Posle ispravki RAG je na 85%, a agent sa alatima na 26 od 26, sa medijanom od 18 sekundi.“
 
 ## Pitanja koja ti mogu postaviti
 

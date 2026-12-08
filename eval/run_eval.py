@@ -142,6 +142,8 @@ def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], m
             })
             mark = "OK " if r["correct"] else "BAD"
             print(f"[{mode:5}] {mark} {q['id']:18} {r['seconds']:6.1f}s  tools={r['tools']}  {r['answer'][:70]!r}", flush=True)
+            for err in r["errors"]:                  # printed at once: a stopped run must not lose them
+                print(f"        ERROR: {err[:300]}", flush=True)
             results.append(r)
     return results
 

@@ -66,7 +66,8 @@ Raw status: http://localhost:8000/health.
 - [x] **3. RAG chat:** question → retrieval (score threshold, follow-up aware) → streamed answer citing [1], [2]… with expandable sources; GPU memory split so the embedding and chat models stay loaded together on a 4 GB card
 - [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`docs/sr/05-hip-gpu-pretraga.md`](docs/sr/05-hip-gpu-pretraga.md))
 - [x] **4. Agent:** tool calling loop (search_documents, safe AST calculator, current_datetime, list_sources), steps shown above the answer; measured small-model tool-selection failures and fixed them (few-shot rules, relevance-gated automatic first search, date in the system prompt)
-- [ ] **5. Feedback & evaluation:** rate answers, turn corrections into knowledge, measure quality on a fixed question set
+- [x] **5. Evaluation:** fixed 26-question set + runner (`eval/`): answer accuracy, retrieval hit@k/MRR, tool choice, fake citations, latency. Model alone 27% → RAG 85% → agent **26/26**; on questions about the user's documents 6% → 100%. The eval exposed two bugs (context overflow from long code chunks, tool calls written as text), both fixed and re-measured
+- [ ] **Next:** Whisper (audio/video into the knowledge base with timestamps, voice questions), user-written test questions
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
