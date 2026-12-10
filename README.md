@@ -29,6 +29,11 @@ flowchart LR
 | `ollama` | Runs the chat model and the embedding model locally, on the NVIDIA GPU |
 | `qdrant` | Vector database; dashboard at http://localhost:6333/dashboard |
 | `whisper` | Speech-to-text (faster-whisper) for audio/video files and the 🎤 button |
+
+The agent also serves an **MCP endpoint** at `http://localhost:8000/mcp`, so other AI apps can use
+the knowledge base. For Claude Code: `claude mcp add --transport http local-ai-agent http://localhost:8000/mcp`.
+Note that cloud AI clients send whatever the tools return to their servers; list private sources
+in `MCP_EXCLUDE` (see `.env.example`).
 | `agent`  | Our code: ingestion, retrieval, the agent loop and the web chat at http://localhost:8000 |
 
 The agent code deliberately uses no LLM framework (no LangChain / LlamaIndex): it talks
@@ -72,7 +77,8 @@ Raw status: http://localhost:8000/health.
 - [x] **4. Agent:** tool calling loop (search_documents, safe AST calculator, current_datetime, list_sources), steps shown above the answer; measured small-model tool-selection failures and fixed them (few-shot rules, relevance-gated automatic first search, date in the system prompt)
 - [x] **5. Evaluation:** fixed 26-question set + runner (`eval/`): answer accuracy, retrieval hit@k/MRR, tool choice, fake citations, latency. Model alone 27% → RAG 85% → agent **26/26**; on questions about the user's documents 6% → 100%. The eval exposed two bugs (context overflow from long code chunks, tool calls written as text), both fixed and re-measured
 - [x] **6. Speech (Whisper):** separate `whisper` service (faster-whisper large-v3-turbo, int8, GPU): audio/video indexed with timestamps ("meeting.wav @ 0:32–0:55"), 🎤 voice questions (~3.5 s per question once loaded); chat model, embedding model and Whisper share the 4 GB GPU. Eval on audio questions: one big transcript chunk → 1/4, smaller transcript chunks → 4/4. Full 30-question eval afterwards: agent 29/30, documents still 16/16
-- [ ] **Next:** user-written test questions, optional spoken answers (local TTS)
+- [x] **7. MCP server:** `http://localhost:8000/mcp` (official `mcp` SDK 2.x, Streamable HTTP, stateless) with read-only tools `search_knowledge`, `ask_local_agent`, `list_sources`, `transcribe` for Claude Code, VS Code and other MCP clients; `MCP_EXCLUDE` keeps private sources from cloud clients; DNS-rebinding protection; tested with MCP Inspector
+- [ ] **Next:** MCP write tools (opt-in), user-written test questions, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
@@ -85,6 +91,7 @@ Raw status: http://localhost:8000/health.
 | [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
 | FastAPI, Uvicorn, HTTPX, Pydantic, python-multipart | MIT / BSD / Apache 2.0 |
 | pypdf, python-docx, trafilatura | BSD / MIT / Apache 2.0 |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp`) | MIT |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), Whisper large-v3-turbo weights | MIT |
 | PyAV, CTranslate2 | BSD / MIT |
 | NVIDIA cuBLAS / cuDNN (pip wheels in the `whisper` image) | NVIDIA software licence |

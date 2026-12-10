@@ -6,6 +6,7 @@ also start outside Docker (e.g. `uvicorn app.main:app` on your own machine).
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
@@ -45,6 +46,14 @@ class Settings(BaseSettings):
     agent_search_k: int = 4                # excerpts per search_documents call
     agent_excerpt_chars: int = 700         # excerpts are shortened: several searches must fit in 4096 tokens
     timezone: str = "Europe/Belgrade"
+
+    # MCP: sources never returned to other apps (they may send them to a cloud AI).
+    # Comma-separated path prefixes as shown in the Knowledge tab, e.g. MCP_EXCLUDE=inbox/private/,projects/secret/
+    mcp_exclude_csv: str = Field("", alias="MCP_EXCLUDE")
+
+    @property
+    def mcp_exclude(self) -> list[str]:
+        return [p.strip() for p in self.mcp_exclude_csv.split(",") if p.strip()]
 
     system_prompt: str = (
         "You are a helpful assistant. Answer in the language of the question. "

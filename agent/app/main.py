@@ -6,6 +6,7 @@ Phase 3: answers from your documents with sources (see rag.py).
 """
 
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -14,12 +15,20 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import agent, knowledge, ollama_client, rag, whisper_client
+from . import agent, knowledge, mcp_server, ollama_client, rag, whisper_client
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-app = FastAPI(title="Local AI Agent", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # The MCP endpoint is a separate small app mounted below; its session manager must run
+    # for as long as the main app does.
+    async with mcp_server.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Local AI Agent", version="0.3.0", lifespan=lifespan)
 app.include_router(knowledge.router)   # phase 2: ingestion, sources, test search
 
 
@@ -132,3 +141,8 @@ async def chat(req: ChatRequest) -> StreamingResponse:
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+# MCP for other AI apps at http://localhost:8000/mcp (see mcp_server.py). Mounted last, at "/",
+# so all the routes above are matched first and only /mcp reaches the MCP app.
+app.mount("/", mcp_server.http_app)

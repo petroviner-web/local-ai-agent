@@ -9,6 +9,9 @@ httpx>=0.27,<1.0
 # Reads settings from environment variables (set in docker-compose.yml)
 pydantic-settings>=2.4,<3.0
 
+# MCP: the knowledge base as tools for other AI apps (official SDK; 2.x renamed FastMCP to MCPServer)
+mcp>=2.3,<3.0
+
 # Phase 2: reading documents (all permissive licences: BSD / MIT / Apache 2.0)
 pypdf>=5.0                  # text from PDF files
 python-docx>=1.1            # text from Word .docx files

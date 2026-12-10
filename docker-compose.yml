@@ -55,6 +55,7 @@ services:
       - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct}   # default; the page lets you pick any downloaded model
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
       - CHAT_GPU_LAYERS=${CHAT_GPU_LAYERS:-22}    # see config.py: leaves GPU room for bge-m3
+      - MCP_EXCLUDE=${MCP_EXCLUDE:-}              # sources never returned over MCP (see mcp_server.py)
       - DATA_DIR=/data
       - PROJECTS_DIR=/projects
     volumes:
