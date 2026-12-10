@@ -126,6 +126,31 @@ Napomene:
   tabela sa svim odgovorima.
 - Agent je pozvao kalkulator za sva tri računa, jednom preko teksta koji je kod prepoznao.
 
+## Rezultati, treće merenje (posle Whisper-a, 30 pitanja)
+
+Dodata su 4 pitanja o snimku sastanka (`media-*`) i pravilo „brojeve i datume prepiši tačno“.
+Skripta sada čuva rezultat posle svakog odgovora (`--resume`).
+
+| Mera | Chat | RAG | Agent |
+|---|---|---|---|
+| **tačno** | 20% (6/30) | 70% (21/30) | **97% (29/30)** |
+| docs (16) | – | **100%** | **100%** |
+| media (4) | 25% | 50% | **100%** |
+| pretraga hit@1 / hit@5 | – | 95% / 100% | |
+| lažni citati | – | 0% | 17% |
+| medijana vremena | – | 30 s | 54 s |
+
+- **Nova pravila nisu pokvarila stara pitanja:** dokumenti su i dalje 16/16 u oba režima.
+- Jedini „netačan“ odgovor Agenta je zapravo **tačan**: „Danas je četvrti dan u nedelji“, a bio
+  je četvrtak. Test je tražio reč „četvrtak“. To je druga lažno negativna ocena ključnim rečima
+  (prva je bila „srijeda“). Stvarni rezultat je 30/30.
+- RAG je odbio opšta pitanja (Hamlet, spisak projekata), na koja je prošli put odgovorio uz
+  „opšte znanje“. Model nije uvek isti, a nova pravila ga čine opreznijim. Za opšta pitanja
+  služi Agent.
+- **Jedan pad:** `Ollama 500: unexpected EOF`. Proces modela se srušio usred odgovora pri ~1 GB
+  slobodnog RAM-a, sada sa četiri kontejnera (i Whisper). Vremena su zato i duža (medijana 54 s).
+  Više RAM-a bi rešilo i jedno i drugo.
+
 **Zaključak:** za ovaj projekat **Agent režim je najbolji**: najtačniji i čak najbrži po
 medijani. RAG je i dalje koristan kad želiš predvidljivost (uvek tačno jedna pretraga).
 

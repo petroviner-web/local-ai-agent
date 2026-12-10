@@ -12,7 +12,9 @@ Checks are simple and transparent: an answer is "correct" if it contains the exp
 Run inside the agent container (the app listens on localhost:8000 there):
   docker compose exec agent python /eval/run_eval.py --modes chat,rag,agent
   docker compose exec agent python /eval/run_eval.py --retrieval-only
-Results: /data/eval/<time>.json (every answer) and <time>.md (summary tables).
+  docker compose exec agent python /eval/run_eval.py --modes rag,agent --resume /data/eval/<time>.json
+Results: /data/eval/<time>.json (every answer, written after each one) and <time>.md (summary tables).
+A stopped run is continued with --resume: answers already in the .json are not asked again.
 """
 
 import argparse
@@ -128,10 +130,16 @@ def run_retrieval(client: httpx.Client, questions: list[dict], k: int = 5) -> di
     return {"questions": n, "hit@1": hit1 / n, f"hit@{k}": hitk / n, "mrr": statistics.mean(rr), "rows": rows}
 
 
-def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], model: str) -> list[dict]:
-    results = []
+def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], model: str,
+                results: list[dict], save) -> list[dict]:
+    """Ask every question in every mode. `results` may already hold answers from an interrupted
+    run (--resume): those are skipped. After every answer `save` writes the file, so stopping a
+    long run never loses the answers that are already done."""
+    done = {(r["mode"], r["id"]) for r in results}
     for mode in modes:
         for q in questions:
+            if (mode, q["id"]) in done:
+                continue
             r = ask(client, model, mode, q["question"])
             r.update({
                 "id": q["id"], "category": q["category"], "mode": mode,
@@ -145,6 +153,7 @@ def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], m
             for err in r["errors"]:                  # printed at once: a stopped run must not lose them
                 print(f"        ERROR: {err[:300]}", flush=True)
             results.append(r)
+            save(results)
     return results
 
 
@@ -191,6 +200,7 @@ def main() -> None:
     ap.add_argument("--retrieval-only", action="store_true")
     ap.add_argument("--only", default="", help="comma-separated question ids")
     ap.add_argument("--out", default="/data/eval")
+    ap.add_argument("--resume", default="", help="a .json of an interrupted run: skip answers it already has")
     args = ap.parse_args()
 
     questions = json.loads(Path(__file__).with_name("questions.json").read_text(encoding="utf-8"))["questions"]
@@ -198,16 +208,36 @@ def main() -> None:
         wanted = set(args.only.split(","))
         questions = [q for q in questions if q["id"] in wanted]
 
-    with httpx.Client(timeout=httpx.Timeout(10.0, read=900.0)) as client:
-        retrieval = run_retrieval(client, questions)
-        if retrieval:
-            print(f"retrieval: hit@1 {retrieval['hit@1']:.0%}, hit@5 {retrieval['hit@5']:.0%}, MRR {retrieval['mrr']:.2f}", flush=True)
-        results = [] if args.retrieval_only else run_answers(client, questions, args.modes.split(","), args.model)
-
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(TZ).strftime("%Y%m%d-%H%M")
-    (out / f"{stamp}.json").write_text(json.dumps({"retrieval": retrieval, "results": results}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if args.resume:
+        json_path = Path(args.resume)
+        previous = json.loads(json_path.read_text(encoding="utf-8"))
+        results = previous.get("results", [])
+        print(f"resuming {json_path.name}: {len(results)} answers already done", flush=True)
+    else:
+        json_path = out / f"{datetime.now(TZ):%Y%m%d-%H%M}.json"
+        results = []
+    state = {"retrieval": None, "results": results}
+
+    def save(res: list[dict]) -> None:
+        state["results"] = res
+        tmp = json_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(json_path)                   # write-then-rename: never a half-written file
+
+    with httpx.Client(timeout=httpx.Timeout(10.0, read=900.0)) as client:
+        retrieval = run_retrieval(client, questions)
+        state["retrieval"] = retrieval
+        if retrieval:
+            print(f"retrieval: hit@1 {retrieval['hit@1']:.0%}, hit@5 {retrieval['hit@5']:.0%}, MRR {retrieval['mrr']:.2f}", flush=True)
+        save(results)
+        print(f"answers are saved after each one to {json_path}", flush=True)
+        if not args.retrieval_only:
+            results = run_answers(client, questions, args.modes.split(","), args.model, results, save)
+
+    save(results)
+    stamp = json_path.stem
     md = report(retrieval, results, args.model)
     (out / f"{stamp}.md").write_text(md, encoding="utf-8")
     print("\n" + md.split("## Every answer")[0])

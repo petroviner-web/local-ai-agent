@@ -96,6 +96,12 @@ Pitanje na srpskom o engleskom snimku: model je pročitao „Wednesday, December
 *„Datume, brojeve i imena prepiši tačno; prevodi reči oko njih, ne brojeve.“* Posle toga:
 „pomeren na sredu, 16. decembar [1]“.
 
+### Pun test posle Whisper-a (30 pitanja)
+
+Agent **29/30** (stvarno 30/30, jer je jedan tačan odgovor sročen drugim rečima), RAG 21/30.
+Pitanja o snimku: Agent 4/4, RAG 2/4 (jedan pad modela zbog memorije i jedno odbijanje
+konverzije u dinare). Detalji su u `07-merenje-kvaliteta.md`.
+
 ## Problemi rešeni usput
 
 | Problem | Uzrok | Rešenje |
