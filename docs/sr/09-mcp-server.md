@@ -43,6 +43,48 @@ traže potvrdu pre poziva.
 Kod: `agent/app/mcp_server.py` (~150 linija). Alati samo pozivaju funkcije koje već postoje
 (`ingest.search`, `agent.run`, `whisper_client`).
 
+## Alati za upisivanje (uključuju se po želji)
+
+U `.env`:
+```
+MCP_ALLOW_WRITE=true
+```
+pa `docker compose up -d agent`. Tada se pojavljuju još 4 alata:
+
+| Alat | Šta radi | Oznake |
+|---|---|---|
+| `index_url(url)` | dodaje **javnu** web stranicu | piše, `openWorld` (ide na internet) |
+| `index_folder(path)` | indeksira `inbox/…` ili `projects/…` | piše, samo lokalno |
+| `add_note(title, text)` | čuva Markdown belešku u `inbox/notes/` i indeksira je | piše, samo lokalno |
+| `index_status()` | napredak poslednjeg indeksiranja | samo čita |
+
+Primer iz Claude Code-a: „zapamti da smo odlučili X“ → `add_note`, a sutra „šta smo odlučili
+o X?“ → `search_knowledge` pronalazi tu belešku.
+
+**Namerno nema brisanja.** Model u drugoj aplikaciji može pročitati „ubačene“ instrukcije iz
+nekog dokumenta. Alat koji dodaje je u najgorem slučaju bezopasan: dodaće nešto nepotrebno,
+što obrišeš na stranici. Alat koji briše je od takve greške udaljen jedan poziv od prazne baze.
+Brisanje zato ostaje samo u web interfejsu, gde ga radiš ti.
+
+**Zaštita od SSRF-a** (Server-Side Request Forgery). Bez nje, tuđi model bi mogao da kaže
+„indeksiraj `http://qdrant:6333/collections`“ i preko pretrage pročita interne podatke, ili
+skenira tvoju kućnu mrežu. `index_url` zato prvo pretvori ime u IP adresu i odbije sve što je
+privatno, lokalno ili rezervisano. Testirano:
+
+| Pokušaj | Rezultat |
+|---|---|
+| `http://qdrant:6333/collections` | odbijeno: interna adresa 172.18.0.3 |
+| `http://localhost:8000/api/sources` | odbijeno: ::1 |
+| `http://192.168.1.1/` (ruter) | odbijeno |
+| `file:///etc/passwd` | odbijeno: samo http(s) |
+| `index_folder("projects/../../etc")` | odbijeno: izlazi iz dozvoljenog foldera |
+| `add_note` sa praznim tekstom | odbijeno |
+| `https://en.wikipedia.org/wiki/Model_Context_Protocol` | ✅ 16 delova za 9 s, odmah pretraživo |
+| `add_note` → `search_knowledge` | ✅ beleška pronađena, skor 0,67 |
+
+U web interfejsu i dalje možeš ručno da indeksiraš i lokalne adrese, jer je to tvoj klik, a
+ne zahtev tuđeg modela.
+
 ## Lekcija: biblioteka se promenila
 
 Većina primera na internetu koristi `from mcp.server.fastmcp import FastMCP`. U aktuelnoj
@@ -60,8 +102,8 @@ bolji put od pretpostavke.
 zaštitu od **DNS rebinding** napada: proverava `Host` i `Origin` zaglavlja, pa web stranica
 otvorena u tvom pregledaču ne može da „namami“ pregledač da pozove tvoje alate.
 
-**2. Samo čitanje.** Verzija 1 ne može ništa da doda, izmeni ili obriše. Alati za upisivanje
-dolaze kasnije, kao posebno uključiva opcija.
+**2. Samo čitanje po defaultu.** Bez `MCP_ALLOW_WRITE=true` preko MCP-a se ništa ne može dodati,
+izmeniti ni obrisati. I sa uključenim upisivanjem može se samo **dodavati** (vidi gore).
 
 **3. Privatnost: šta izlazi sa računara.**
 - Ako alate koristi **lokalni** klijent (npr. LM Studio sa lokalnim modelom), sve ostaje kod tebe.

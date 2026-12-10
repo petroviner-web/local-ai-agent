@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # Comma-separated path prefixes as shown in the Knowledge tab, e.g. MCP_EXCLUDE=inbox/private/,projects/secret/
     mcp_exclude_csv: str = Field("", alias="MCP_EXCLUDE")
 
+    # MCP write tools (index_url, index_folder, add_note): off unless switched on in .env
+    mcp_allow_write: bool = False
+
     @property
     def mcp_exclude(self) -> list[str]:
         return [p.strip() for p in self.mcp_exclude_csv.split(",") if p.strip()]

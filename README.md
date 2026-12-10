@@ -78,7 +78,8 @@ Raw status: http://localhost:8000/health.
 - [x] **5. Evaluation:** fixed 26-question set + runner (`eval/`): answer accuracy, retrieval hit@k/MRR, tool choice, fake citations, latency. Model alone 27% → RAG 85% → agent **26/26**; on questions about the user's documents 6% → 100%. The eval exposed two bugs (context overflow from long code chunks, tool calls written as text), both fixed and re-measured
 - [x] **6. Speech (Whisper):** separate `whisper` service (faster-whisper large-v3-turbo, int8, GPU): audio/video indexed with timestamps ("meeting.wav @ 0:32–0:55"), 🎤 voice questions (~3.5 s per question once loaded); chat model, embedding model and Whisper share the 4 GB GPU. Eval on audio questions: one big transcript chunk → 1/4, smaller transcript chunks → 4/4. Full 30-question eval afterwards: agent 29/30, documents still 16/16
 - [x] **7. MCP server:** `http://localhost:8000/mcp` (official `mcp` SDK 2.x, Streamable HTTP, stateless) with read-only tools `search_knowledge`, `ask_local_agent`, `list_sources`, `transcribe` for Claude Code, VS Code and other MCP clients; `MCP_EXCLUDE` keeps private sources from cloud clients; DNS-rebinding protection; tested with MCP Inspector
-- [ ] **Next:** MCP write tools (opt-in), user-written test questions, optional spoken answers (local TTS)
+- [x] **MCP write tools (opt-in, `MCP_ALLOW_WRITE=true`):** `index_url` (public pages only, SSRF-checked), `index_folder`, `add_note`, `index_status`; adding only, no deleting over MCP
+- [ ] **Next:** user-written test questions, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
