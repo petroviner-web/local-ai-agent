@@ -94,6 +94,35 @@ agent ih jednom označi kao `moje` (`set_payload` sa filterom `is_empty`), bez p
 - MCP: `search_knowledge(query, k, collection)`;
 - API: `/api/search?q=...&collection=biblioteka`, a `/api/chat` prima `"collection"`.
 
+## Merenje (eval, 11 novih pitanja)
+
+U `eval/questions.json` je dodato 8 pitanja iz biblioteke (`lib-*`) i 3 iz kviza (`quiz-*`).
+Model `qwen3:4b-instruct`, 15. 12. 2026.
+
+**Pretraga:** hit@1 82%, hit@5 100%, MRR 0,89. Pravi dokument je uvek među prvih 5.
+Dva puta nije bio prvi: Drina (4. mesto, prvi je bio članak o Andriću) i Erik Bler (2. mesto).
+
+| režim | tačno | biblioteka | kviz | medijana |
+|---|---|---|---|---|
+| chat (bez znanja) | 2/11 | 2/8 | 0/3 | 10 s |
+| RAG | 11/11 | 8/8 | 3/3 | 17 s |
+| Agent | 11/11 | 8/8 | 3/3 | 16 s |
+
+Lažnih citata nije bilo ni u jednom režimu.
+
+**Šta ovo pokazuje:** bez dokumenata mali model izmišlja. Na primer, Raskoljnikov postaje
+„Vukoman“, Gorski vijenac izlazi „1947.“, a Gimlijev otac je „Thorin“. Sa RAG-om odgovara tačno
+i navodi izvor. To je ceo smisao projekta, izmeren na podacima koje nismo sami napisali.
+
+**Iskreno o granicama:** ocena samo proverava da li se ključna reč pojavljuje. Na pitanje o
+Velikom bratu chat i Agent pominju „Big Brother“, pa su označeni kao tačni. Ipak, oba odgovora
+lutaju: chat zaključuje „Nema“, a Agent ubacuje O'Brajena. Stvarno je dakle 10/11 za Agent i
+1/11 za chat, a RAG je čist. Za ozbiljnije merenje treba ručna provera ili sudija-model.
+
+**Lekcija:** prvi pokušaj testa se zaglavio (Ollama je ostala u stanju „Stopping…“, a RAM je bio
+skoro pun). Pošto se rezultati čuvaju posle svakog odgovora, nastavak sa `--resume` je preskočio
+4 gotova odgovora i završio ostatak bez ponavljanja.
+
 ## Pitanja koja ti mogu postaviti
 
 **Zašto jedna Qdrant kolekcija sa oznakom, a ne tri odvojene?**
