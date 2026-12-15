@@ -50,7 +50,9 @@ language, translate the words around them, never the numbers (e.g. "Wednesday, D
 If the tools do not give the answer, say so. Be concise."""
 
 
-async def run(model: str, history: list[dict], question: str, think: bool | None) -> AsyncIterator[dict]:
+async def run(model: str, history: list[dict], question: str, think: bool | None,
+              collection: str | None = None) -> AsyncIterator[dict]:
+    """`collection` limits every document search to one knowledge collection (picked on the page)."""
     # The agent also gets a short overview of the knowledge base, so it can tell which questions
     # are worth a search_documents call (e.g. "warp size" -> the GPU docs are in there).
     overview = "The user's knowledge base (search it with search_documents):\n" + tools.knowledge_overview()
@@ -73,7 +75,7 @@ async def run(model: str, history: list[dict], question: str, think: bool | None
     if settings.agent_auto_search and ingest.load_catalogue():
         query = rag.search_query(question, history)
         yield {"type": "tool_call", "name": "search_documents", "arguments": {"query": query}, "auto": True}
-        result, hits = await _run_tool("search_documents", {"query": query}, next_source_number)
+        result, hits = await _run_tool("search_documents", {"query": query}, next_source_number, collection)
         best = max((h["score"] for h in hits), default=0.0)
         if best >= settings.agent_auto_search_min_score:
             call = {"function": {"name": "search_documents", "arguments": {"query": query}}}
@@ -125,7 +127,7 @@ async def run(model: str, history: list[dict], question: str, think: bool | None
                     args = {}
             yield {"type": "tool_call", "name": name, "arguments": args}
 
-            result, hits = await _run_tool(name, args, next_source_number)
+            result, hits = await _run_tool(name, args, next_source_number, collection)
             if hits:
                 yield _sources_event(hits, next_source_number)
                 next_source_number += len(hits)
@@ -133,10 +135,10 @@ async def run(model: str, history: list[dict], question: str, think: bool | None
             messages.append({"role": "tool", "tool_name": name, "content": result})
 
 
-async def _run_tool(name: str, args: dict, first_number: int) -> tuple[str, list[dict]]:
+async def _run_tool(name: str, args: dict, first_number: int, collection: str | None = None) -> tuple[str, list[dict]]:
     try:
         if name == "search_documents":
-            return await tools.search_documents(str(args.get("query", "")), first_number)
+            return await tools.search_documents(str(args.get("query", "")), first_number, collection)
         if name == "calculator":
             return tools.calculator(str(args.get("expression", ""))), []
         if name == "current_datetime":

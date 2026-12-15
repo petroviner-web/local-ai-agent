@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")        # inbox/ (your files), state/ (catalogue of what is indexed)
     projects_dir: Path = Path("./data/projects")  # your code projects, mounted read-only
 
+    # Knowledge collections: every chunk gets a "collection" label from its path, so a search
+    # can stay inside one area (a question about my GPU should not land in "War and Peace").
+    # First matching prefix wins; everything else is "moje" (my own files and projects).
+    collection_rules: dict[str, str] = {"inbox/library/": "biblioteka", "inbox/quiz/": "kviz"}
+    default_collection: str = "moje"
+
     chunk_size: int = 1000                 # characters per chunk (~200-300 tokens)
     chunk_overlap: int = 150
     media_chunk_chars: int = 400           # transcripts: smaller, speech changes topic quickly
@@ -63,6 +69,12 @@ class Settings(BaseSettings):
         "If the question is in Serbian, answer in Serbian using the Latin script, "
         "and use Serbian words, not Croatian ones."
     )
+
+    def collection_of(self, source: str) -> str:
+        for prefix, name in self.collection_rules.items():
+            if source.startswith(prefix):
+                return name
+        return self.default_collection
 
     @property
     def inbox_dir(self) -> Path:

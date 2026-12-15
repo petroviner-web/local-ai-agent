@@ -155,9 +155,10 @@ def knowledge_overview(max_titles: int = 30) -> str:
     return "Collections:\n" + "\n".join(lines) + "\nDocument titles: " + "; ".join(titles)
 
 
-async def search_documents(query: str, first_number: int) -> tuple[str, list[dict]]:
-    """Returns (text for the model, hits for the page). Numbers continue across several searches."""
-    hits = await ingest.search(query, settings.agent_search_k)
+async def search_documents(query: str, first_number: int, collection: str | None = None) -> tuple[str, list[dict]]:
+    """Returns (text for the model, hits for the page). Numbers continue across several searches.
+    `collection` is the one picked on the page; the model itself does not choose it."""
+    hits = await ingest.search(query, settings.agent_search_k, collection)
     hits = [h for h in hits if h["score"] >= settings.rag_min_score]
     if not hits:
         return "No matching excerpts found.", []

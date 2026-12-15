@@ -20,20 +20,32 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=settings.qdrant_url, timeout=30.0)
 
 
+_checked = False
+
+
 async def ensure_collection() -> None:
-    """Create the collection (and an index on source_id) the first time."""
+    """Create the collection and its payload indexes the first time; upgrade older data once."""
+    global _checked
+    if _checked:
+        return
     async with _client() as c:
-        if (await c.get(f"/collections/{COLLECTION}/exists")).json()["result"]["exists"]:
-            return
-        (await c.put(
-            f"/collections/{COLLECTION}",
-            json={"vectors": {"size": settings.embed_dim, "distance": "Cosine"}},
+        if not (await c.get(f"/collections/{COLLECTION}/exists")).json()["result"]["exists"]:
+            (await c.put(
+                f"/collections/{COLLECTION}",
+                json={"vectors": {"size": settings.embed_dim, "distance": "Cosine"}},
+            )).raise_for_status()
+        # Payload indexes make filters fast: source_id for "delete all chunks of this file",
+        # collection for "search only in the library". Creating an existing index is harmless.
+        for field in ("source_id", "collection"):
+            (await c.put(f"/collections/{COLLECTION}/index?wait=true",
+                         json={"field_name": field, "field_schema": "keyword"})).raise_for_status()
+        # Chunks indexed before collections existed have no label: they are the user's own files.
+        (await c.post(
+            f"/collections/{COLLECTION}/points/payload?wait=true",
+            json={"payload": {"collection": settings.default_collection},
+                  "filter": {"must": [{"is_empty": {"key": "collection"}}]}},
         )).raise_for_status()
-        # An index on source_id makes "delete all chunks of this file" fast.
-        (await c.put(
-            f"/collections/{COLLECTION}/index",
-            json={"field_name": "source_id", "field_schema": "keyword"},
-        )).raise_for_status()
+    _checked = True
 
 
 async def upsert(points: list[dict]) -> None:
@@ -51,15 +63,27 @@ async def delete_source(source_id: str) -> None:
         )).raise_for_status()
 
 
-async def search(vector: list[float], limit: int = 5) -> list[dict]:
-    """The `limit` chunks whose vectors are closest to the question's vector."""
+async def search(vector: list[float], limit: int = 5, collection: str | None = None) -> list[dict]:
+    """The `limit` chunks whose vectors are closest to the question's vector.
+
+    With `collection`, Qdrant applies the filter *during* the vector search (not afterwards),
+    so you still get `limit` results, all from that collection."""
+    body: dict = {"query": vector, "limit": limit, "with_payload": True}
+    if collection:
+        body["filter"] = {"must": [{"key": "collection", "match": {"value": collection}}]}
     async with _client() as c:
-        resp = await c.post(
-            f"/collections/{COLLECTION}/points/query",
-            json={"query": vector, "limit": limit, "with_payload": True},
-        )
+        resp = await c.post(f"/collections/{COLLECTION}/points/query", json=body)
         resp.raise_for_status()
         return [{"score": p["score"], **p["payload"]} for p in resp.json()["result"]["points"]]
+
+
+async def count_by_collection() -> dict[str, int]:
+    """Chunks per collection (Qdrant "facet" = group-by on an indexed payload field)."""
+    async with _client() as c:
+        resp = await c.post(f"/collections/{COLLECTION}/facet", json={"key": "collection", "exact": True})
+        if resp.status_code != 200:
+            return {}
+        return {h["value"]: h["count"] for h in resp.json()["result"]["hits"]}
 
 
 async def count() -> int:

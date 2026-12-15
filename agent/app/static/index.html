@@ -86,6 +86,12 @@
         <option value="rag" selected>Documents (RAG)</option>
         <option value="agent">Agent (tools)</option>
       </select>
+      <select id="collection" title="Which knowledge to search">
+        <option value="">All knowledge</option>
+        <option value="moje">My files</option>
+        <option value="biblioteka">Library</option>
+        <option value="kviz">Quiz</option>
+      </select>
       <button id="reset">New chat</button>
     </div>
   </header>
@@ -122,6 +128,10 @@
       <h2>Test search</h2>
       <div class="row">
         <input id="q" placeholder="Ask in Serbian or English… shows the closest chunks">
+        <select id="qcol" title="Search only in one collection">
+          <option value="">All</option><option value="moje">My files</option>
+          <option value="biblioteka">Library</option><option value="kviz">Quiz</option>
+        </select>
         <button id="search">Search</button>
       </div>
       <div id="hits"></div>
@@ -232,7 +242,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null, mode: $("mode").value }),
+          body: JSON.stringify({ model: m.name, messages: history, think: m.thinking ? $("think").checked : null, mode: $("mode").value, collection: $("collection").value || null }),
         });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -358,10 +368,11 @@
 
     async function loadSources() {
       const data = await api("/api/sources");
-      $("srcCount").textContent = `· ${data.sources.length} sources, ${data.total_chunks} chunks`;
+      const perCol = Object.entries(data.collections || {}).map(([c, n]) => `${c}: ${n}`).join(", ");
+      $("srcCount").textContent = `· ${data.sources.length} sources, ${data.total_chunks} chunks${perCol ? " (" + perCol + ")" : ""}`;
       $("sources").replaceChildren(...data.sources.map((s) => {
         const tr = el("tr");
-        const kind = el("td"); kind.append(el("span", "kind", s.kind));
+        const kind = el("td"); kind.append(el("span", "kind", s.kind)); kind.append(el("div", "muted", s.collection || ""));
         const src = el("td"); src.append(el("div", "", s.title)); src.append(el("div", "muted", s.source));
         const del = el("button", "", "Remove");
         del.addEventListener("click", async () => {
@@ -420,7 +431,8 @@
       if (!q) return;
       $("hits").replaceChildren(el("p", "muted", "Searching…"));
       try {
-        const data = await api(`/api/search?q=${encodeURIComponent(q)}&k=5`);
+        const col = $("qcol").value;
+        const data = await api(`/api/search?q=${encodeURIComponent(q)}&k=5${col ? "&collection=" + col : ""}`);
         if (!data.hits.length) { $("hits").replaceChildren(el("p", "muted", "Nothing indexed yet.")); return; }
         $("hits").replaceChildren(...data.hits.map((h) => {
           const div = el("div", "hit");

@@ -102,6 +102,7 @@ def source_name(path: Path) -> str:
 async def store_document(doc: Document, content_hash: str, cat: dict) -> int:
     """Embed and store one loaded document; returns the number of chunks."""
     sid = source_id(doc.source)
+    collection = settings.collection_of(doc.source)
     await qdrant_store.delete_source(sid)          # drop the previous version, if any
     texts = [c["text"] for c in doc.chunks]
     for start in range(0, len(texts), settings.embed_batch):
@@ -115,12 +116,12 @@ async def store_document(doc: Document, content_hash: str, cat: dict) -> int:
                 "vector": vector,
                 "payload": {
                     "source_id": sid, "source": doc.source, "title": doc.title,
-                    "kind": doc.kind, "chunk_index": index, **chunk,
+                    "kind": doc.kind, "collection": collection, "chunk_index": index, **chunk,
                 },
             })
         await qdrant_store.upsert(points)
     cat[sid] = {
-        "source": doc.source, "title": doc.title, "kind": doc.kind, "chunks": len(texts),
+        "source": doc.source, "title": doc.title, "kind": doc.kind, "collection": collection, "chunks": len(texts),
         "content_hash": content_hash, "ingested_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     save_catalogue(cat)
@@ -239,8 +240,8 @@ def start_url(url: str) -> None:
     _start(_run_url(url))
 
 
-async def search(query: str, limit: int = 5) -> list[dict]:
-    """Embed the question and return the closest chunks (used by the test search, later by RAG)."""
+async def search(query: str, limit: int = 5, collection: str | None = None) -> list[dict]:
+    """Embed the question and return the closest chunks, optionally only from one collection."""
     await qdrant_store.ensure_collection()
     vector = (await ollama_client.embed([query]))[0]
-    return await qdrant_store.search(vector, limit)
+    return await qdrant_store.search(vector, limit, collection or None)

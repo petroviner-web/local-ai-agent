@@ -104,6 +104,7 @@ class ChatRequest(BaseModel):
     # rag   = always search the documents first, then answer with sources (phase 3)
     # agent = the model decides which tools to use: search, calculator, clock... (phase 4)
     mode: Literal["chat", "rag", "agent"] = "rag"
+    collection: str | None = None      # search only in one knowledge collection (None = all)
 
 
 @app.post("/api/chat")
@@ -120,13 +121,13 @@ async def chat(req: ChatRequest) -> StreamingResponse:
 
     async def events():
         if req.mode == "agent":
-            async for event in agent.run(req.model, history, question, req.think):
+            async for event in agent.run(req.model, history, question, req.think, req.collection):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
             return
         hits = None
         if req.mode == "rag":
             try:
-                hits = await rag.retrieve(question, history)
+                hits = await rag.retrieve(question, history, req.collection)
             except httpx.HTTPError as exc:
                 yield json.dumps({"type": "error", "text": f"Search failed: {exc}"}) + "\n"
                 return

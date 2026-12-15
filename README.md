@@ -79,7 +79,8 @@ Raw status: http://localhost:8000/health.
 - [x] **6. Speech (Whisper):** separate `whisper` service (faster-whisper large-v3-turbo, int8, GPU): audio/video indexed with timestamps ("meeting.wav @ 0:32–0:55"), 🎤 voice questions (~3.5 s per question once loaded); chat model, embedding model and Whisper share the 4 GB GPU. Eval on audio questions: one big transcript chunk → 1/4, smaller transcript chunks → 4/4. Full 30-question eval afterwards: agent 29/30, documents still 16/16
 - [x] **7. MCP server:** `http://localhost:8000/mcp` (official `mcp` SDK 2.x, Streamable HTTP, stateless) with read-only tools `search_knowledge`, `ask_local_agent`, `list_sources`, `transcribe` for Claude Code, VS Code and other MCP clients; `MCP_EXCLUDE` keeps private sources from cloud clients; DNS-rebinding protection; tested with MCP Inspector
 - [x] **MCP write tools (opt-in, `MCP_ALLOW_WRITE=true`):** `index_url` (public pages only, SSRF-checked), `index_folder`, `add_note`, `index_status`; adding only, no deleting over MCP
-- [ ] **Next:** user-written test questions, optional spoken answers (local TTS)
+- [x] **Library & quiz collections:** Wikipedia articles (en + sr, CC BY-SA) on 16 writers and their main works, 500 Open Trivia DB questions; knowledge collections (`moje` / `biblioteka` / `kviz`) filtered inside the vector search, selectable in the chat, test search, API and MCP (`scripts/fetch_library.py`)
+- [ ] **Next:** user-written test questions, full public-domain texts, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
@@ -92,6 +93,7 @@ Raw status: http://localhost:8000/health.
 | [BGE-M3](https://ollama.com/library/bge-m3) (default embedding model) | MIT |
 | FastAPI, Uvicorn, HTTPX, Pydantic, python-multipart | MIT / BSD / Apache 2.0 |
 | pypdf, python-docx, trafilatura | BSD / MIT / Apache 2.0 |
+| Library data (downloaded, not in the repo): Wikipedia articles, Open Trivia DB questions | CC BY-SA 4.0 |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp`) | MIT |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), Whisper large-v3-turbo weights | MIT |
 | PyAV, CTranslate2 | BSD / MIT |

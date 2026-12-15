@@ -46,8 +46,8 @@ def search_query(question: str, history: list[dict]) -> str:
     return question
 
 
-async def retrieve(question: str, history: list[dict]) -> list[dict]:
-    hits = await ingest.search(search_query(question, history), settings.rag_top_k)
+async def retrieve(question: str, history: list[dict], collection: str | None = None) -> list[dict]:
+    hits = await ingest.search(search_query(question, history), settings.rag_top_k, collection)
     hits = [h for h in hits if h["score"] >= settings.rag_min_score]
     return fit_budget(hits)
 

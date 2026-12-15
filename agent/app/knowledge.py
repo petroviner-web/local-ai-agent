@@ -104,8 +104,11 @@ async def ingest_status() -> dict:
 async def sources() -> dict:
     cat = ingest.load_catalogue()
     items = [{"id": sid, **info} for sid, info in cat.items()]
+    for s in items:                                  # older catalogue entries have no label yet
+        s.setdefault("collection", ingest.settings.collection_of(s["source"]))
     items.sort(key=lambda s: s["ingested_at"], reverse=True)
-    return {"sources": items, "total_chunks": await qdrant_store.count()}
+    return {"sources": items, "total_chunks": await qdrant_store.count(),
+            "collections": await qdrant_store.count_by_collection()}
 
 
 @router.delete("/sources/{sid}")
@@ -129,6 +132,6 @@ async def transcribe(file: UploadFile, language: str | None = None) -> dict:
 
 
 @router.get("/search")
-async def search(q: str, k: int = 5) -> dict:
-    hits = await ingest.search(q, max(1, min(k, 20)))
+async def search(q: str, k: int = 5, collection: str | None = None) -> dict:
+    hits = await ingest.search(q, max(1, min(k, 20)), collection or None)
     return {"query": q, "hits": hits}

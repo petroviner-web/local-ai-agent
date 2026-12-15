@@ -62,6 +62,7 @@ services:
     volumes:
       - ./data:/data                         # your documents live on your disk, not in the image
       - ./eval:/eval:ro                      # phase 5: test questions and the eval script
+      - ./scripts:/scripts:ro                # helper scripts, e.g. fetch_library.py
       # Your code projects, read-only (:ro): the agent can read them but never change them.
       # Set HOST_PROJECTS_DIR in .env, e.g. HOST_PROJECTS_DIR=C:/Users/you/projects
       - ${HOST_PROJECTS_DIR:-./data/projects}:/projects:ro
