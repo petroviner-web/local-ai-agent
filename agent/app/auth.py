@@ -12,9 +12,9 @@ import secrets
 
 from .config import settings
 
-# Open without a key: the page itself (it then asks for the key) and the health check
-# (Docker and Kubernetes probes call it and cannot send a key).
-PUBLIC_PATHS = {"/", "/health"}
+# Open without a key: the page itself (it then asks for the key) and the health checks
+# (Docker and Kubernetes probes call them and cannot send a key).
+PUBLIC_PATHS = {"/", "/health", "/livez", "/readyz"}
 
 
 class ApiKeyMiddleware:

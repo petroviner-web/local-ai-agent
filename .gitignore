@@ -23,3 +23,6 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Kubernetes: paths of this computer, written by k8s/up.ps1
+k8s/local-paths.yaml

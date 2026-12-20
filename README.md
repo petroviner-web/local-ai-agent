@@ -95,7 +95,8 @@ Raw status: http://localhost:8000/health.
 - [x] **MCP write tools (opt-in, `MCP_ALLOW_WRITE=true`):** `index_url` (public pages only, SSRF-checked), `index_folder`, `add_note`, `index_status`; adding only, no deleting over MCP
 - [x] **Library & quiz collections:** Wikipedia articles (en + sr, CC BY-SA) on 16 writers and their main works, 500 Open Trivia DB questions; knowledge collections (`moje` / `biblioteka` / `kviz`) filtered inside the vector search, selectable in the chat, test search, API and MCP (`scripts/fetch_library.py`)
 - [x] **OpenAI-compatible API + API key:** `/v1/models` and `/v1/chat/completions` (streamed and not), mode chosen by the model name, sources appended to the answer; one shared `API_KEY` (Bearer) guards `/api`, `/v1` and `/mcp`, constant-time comparison, `/` and `/health` stay open for the page and health probes
-- [ ] **Next:** Kubernetes (agent + Qdrant in a local cluster, Ollama on the GPU outside it), then AWS
+- [x] **Kubernetes (`k8s/`):** agent (Deployment) and Qdrant (StatefulSet + PVC) in Docker Desktop's kubeadm cluster; Ollama/Whisper stay in Compose on the GPU, reached through selector-less Services + EndpointSlices; startup/liveness/readiness probes (`/livez`, `/readyz`), ConfigMap + Secret (API key mandatory), non-root pod, resource limits, Kustomize; knowledge base moved by Qdrant snapshot (5040 chunks in 7.6 s, no re-indexing). Verified: deleted pod replaced in 2 s; Ollama down → agent not ready but not restarted, back by itself
+- [ ] **Next:** AWS (IAM + Budgets, ECR, S3 snapshot backup, EC2 with the same manifests)
 - [ ] **Later:** user-written test questions, full public-domain texts, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 

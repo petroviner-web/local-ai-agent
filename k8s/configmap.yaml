@@ -1,0 +1,22 @@
+# Settings for the agent, kept outside the image: the same image runs with other settings
+# in another cluster (or in the cloud) by changing only this file. Secrets (API_KEY) are NOT
+# here: they go into a Secret (made by up.ps1, never written to git).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-config
+data:
+  # Ollama and Whisper stay in Docker Compose with the GPU (a GPU inside Kubernetes on
+  # Windows/WSL needs the NVIDIA device plugin and is fragile). "ollama" and "whisper" are
+  # Services that point out of the cluster to Compose (see host-services.yaml).
+  OLLAMA_URL: "http://ollama:11434"
+  WHISPER_URL: "http://whisper:9000"
+  # Inside the cluster a Service name is a DNS name: "qdrant" = the Qdrant Service.
+  QDRANT_URL: "http://qdrant:6333"
+  CHAT_MODEL: "qwen3:4b-instruct"
+  EMBED_MODEL: "bge-m3"
+  CHAT_GPU_LAYERS: "22"
+  MCP_EXCLUDE: ""
+  MCP_ALLOW_WRITE: "false"
+  DATA_DIR: "/data"
+  PROJECTS_DIR: "/projects"

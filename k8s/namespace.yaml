@@ -1,0 +1,6 @@
+# A namespace is a separate "room" in the cluster: everything of this project lives here,
+# and `kubectl delete namespace local-ai-agent` removes all of it at once.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: local-ai-agent

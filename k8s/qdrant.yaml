@@ -1,0 +1,68 @@
+# Qdrant, the vector database, as a StatefulSet.
+#
+# Deployment vs StatefulSet: a Deployment's pods are interchangeable and get new names on
+# every restart (good for the agent, which keeps nothing in itself). A database keeps data,
+# so its pod has a fixed name (qdrant-0) and its OWN disk that follows it across restarts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+spec:
+  # ClusterIP (the default): reachable only inside the cluster, as http://qdrant:6333.
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: 6333
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+spec:
+  serviceName: qdrant
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      containers:
+        - name: qdrant
+          image: qdrant/qdrant:latest
+          # The image is already on this machine (Compose uses it). Without this, ":latest"
+          # means "Always pull", i.e. a download on every start.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 6333
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+          # Qdrant's own health endpoints. readiness: send traffic only when ready;
+          # liveness: restart the container if it stops answering.
+          readinessProbe:
+            httpGet: { path: /readyz, port: 6333 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /livez, port: 6333 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          # requests = what the scheduler reserves; limits = the ceiling (over the memory
+          # limit the container is killed: OOMKilled). ~5000 vectors x 1024 dims need little.
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+  # One PersistentVolumeClaim per pod ("qdrant-storage-qdrant-0"): the vectors survive pod
+  # restarts and redeploys. Docker Desktop gives it a disk through its default StorageClass.
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi

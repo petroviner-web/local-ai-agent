@@ -1,0 +1,89 @@
+# The agent (our FastAPI app) as a Deployment + Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent
+spec:
+  # ClusterIP: not published on the network. From the computer: kubectl port-forward
+  # (see up.ps1), which listens on 127.0.0.1 only, like the Compose ports.
+  selector:
+    app: agent
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  # One replica: the catalogue of indexed files (data/state/sources.json) and indexing jobs
+  # live in one process. Two copies would both write the catalogue. Answering questions
+  # alone could scale, but that needs the catalogue in a database first (see docs/sr/12).
+  replicas: 1
+  # Recreate: stop the old pod before starting the new one, again so that two copies
+  # never write the same files during an update.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000            # the "agent" user from agent/Dockerfile
+      containers:
+        - name: agent
+          # Built by Compose (docker compose build agent). Docker Desktop's kubeadm cluster
+          # uses the same image store, so "Never" pull: always the local build.
+          image: local-ai-agent-agent:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: agent-config
+            - secretRef:
+                name: agent-secrets      # API_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: projects
+              mountPath: /projects
+              readOnly: true
+          # startupProbe: gives the app up to 60 s to start before liveness counts.
+          startupProbe:
+            httpGet: { path: /livez, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /livez, port: 8000 }
+            periodSeconds: 20
+          # Not ready while Ollama or Qdrant is unreachable: no traffic, but no restart either.
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1536Mi }   # PDF parsing of big files needs some headroom
+      # The same folders as in Compose: your documents (./data) and code projects.
+      # The real paths of this computer are filled in by up.ps1 (local-paths.yaml).
+      volumes:
+        - name: data
+          hostPath:
+            path: /set-by-up-ps1/data
+            type: Directory
+        - name: projects
+          hostPath:
+            path: /set-by-up-ps1/projects
+            type: Directory

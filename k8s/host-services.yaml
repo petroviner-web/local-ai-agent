@@ -1,0 +1,76 @@
+# Services for things that run OUTSIDE the cluster, in Docker Compose on the same computer:
+# Ollama and Whisper (they need the GPU) and Compose's Qdrant (only to copy the knowledge base).
+#
+# A Service normally finds its pods by a label selector. These have no selector; instead an
+# EndpointSlice says by hand where the traffic goes. The agent simply calls http://ollama:11434,
+# as if Ollama were in the cluster: if Ollama moves into the cluster one day, only this file
+# changes, not the agent's settings.
+#
+# 192.168.65.254 is Docker Desktop's address of the host (what host.docker.internal means in
+# Compose containers; that name does not resolve inside the kubeadm cluster). Compose publishes
+# its ports there, on the host side.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+spec:
+  ports:
+    - name: http
+      port: 11434
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ollama-host
+  labels:
+    kubernetes.io/service-name: ollama   # ties this slice to the Service above
+addressType: IPv4
+ports:
+  - name: http
+    port: 11434
+endpoints:
+  - addresses: ["192.168.65.254"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whisper
+spec:
+  ports:
+    - name: http
+      port: 9000
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: whisper-host
+  labels:
+    kubernetes.io/service-name: whisper
+addressType: IPv4
+ports:
+  - name: http
+    port: 9000
+endpoints:
+  - addresses: ["192.168.65.254"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: compose-qdrant
+spec:
+  ports:
+    - name: http
+      port: 6333
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: compose-qdrant-host
+  labels:
+    kubernetes.io/service-name: compose-qdrant
+addressType: IPv4
+ports:
+  - name: http
+    port: 6333
+endpoints:
+  - addresses: ["192.168.65.254"]

@@ -84,6 +84,23 @@ async def health() -> JSONResponse:
     )
 
 
+@app.get("/livez")
+async def livez() -> dict:
+    """Liveness: the process answers. Kubernetes restarts the container when this fails.
+    Deliberately checks nothing else: a slow Ollama must not get the agent restarted."""
+    return {"status": "ok"}
+
+
+@app.get("/readyz")
+async def readyz() -> JSONResponse:
+    """Readiness: the agent can answer (Ollama and Qdrant reachable). While this fails,
+    Kubernetes sends no traffic to the pod but does not restart it. Whisper is optional."""
+    async with httpx.AsyncClient(timeout=3.0) as client:
+        ollama, qdrant = await _check_ollama(client), await _check_qdrant(client)
+    ok = ollama["ok"] and qdrant["ok"]
+    return JSONResponse({"ready": ok, "ollama": ollama["ok"], "qdrant": qdrant["ok"]}, 200 if ok else 503)
+
+
 @app.get("/api/models")
 async def models() -> dict:
     """Chat models you can pick on the page; `default` comes from CHAT_MODEL."""
