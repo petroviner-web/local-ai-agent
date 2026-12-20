@@ -29,12 +29,26 @@ flowchart LR
 | `ollama` | Runs the chat model and the embedding model locally, on the NVIDIA GPU |
 | `qdrant` | Vector database; dashboard at http://localhost:6333/dashboard |
 | `whisper` | Speech-to-text (faster-whisper) for audio/video files and the 🎤 button |
-
-The agent also serves an **MCP endpoint** at `http://localhost:8000/mcp`, so other AI apps can use
-the knowledge base. For Claude Code: `claude mcp add --transport http local-ai-agent http://localhost:8000/mcp`.
-Note that cloud AI clients send whatever the tools return to their servers; list private sources
-in `MCP_EXCLUDE` (see `.env.example`).
 | `agent`  | Our code: ingestion, retrieval, the agent loop and the web chat at http://localhost:8000 |
+
+Three ways to use the agent from other programs:
+
+| interface | for | address |
+|---|---|---|
+| own REST API | the web chat, your scripts | `/api/chat` (NDJSON stream), `/api/search` |
+| OpenAI-compatible API | Open WebUI, Continue, LangChain, the `openai` package… | `/v1/models`, `/v1/chat/completions` (model `local-agent`, `local-rag` or `local-chat`) |
+| MCP | AI apps that call tools (Claude Code, VS Code…) | `/mcp` |
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="<API_KEY or anything if unset>")
+r = client.chat.completions.create(model="local-rag", messages=[{"role": "user", "content": "..."}],
+                                   extra_body={"collection": "biblioteka"})
+```
+
+For Claude Code: `claude mcp add --transport http local-ai-agent http://localhost:8000/mcp`.
+Cloud AI clients send whatever the tools return to their servers; list private sources
+in `MCP_EXCLUDE` (see `.env.example`).
 
 The agent code deliberately uses no LLM framework (no LangChain / LlamaIndex): it talks
 to Ollama and Qdrant over their plain HTTP APIs, so every step is visible and explainable.
@@ -80,7 +94,9 @@ Raw status: http://localhost:8000/health.
 - [x] **7. MCP server:** `http://localhost:8000/mcp` (official `mcp` SDK 2.x, Streamable HTTP, stateless) with read-only tools `search_knowledge`, `ask_local_agent`, `list_sources`, `transcribe` for Claude Code, VS Code and other MCP clients; `MCP_EXCLUDE` keeps private sources from cloud clients; DNS-rebinding protection; tested with MCP Inspector
 - [x] **MCP write tools (opt-in, `MCP_ALLOW_WRITE=true`):** `index_url` (public pages only, SSRF-checked), `index_folder`, `add_note`, `index_status`; adding only, no deleting over MCP
 - [x] **Library & quiz collections:** Wikipedia articles (en + sr, CC BY-SA) on 16 writers and their main works, 500 Open Trivia DB questions; knowledge collections (`moje` / `biblioteka` / `kviz`) filtered inside the vector search, selectable in the chat, test search, API and MCP (`scripts/fetch_library.py`)
-- [ ] **Next:** user-written test questions, full public-domain texts, optional spoken answers (local TTS)
+- [x] **OpenAI-compatible API + API key:** `/v1/models` and `/v1/chat/completions` (streamed and not), mode chosen by the model name, sources appended to the answer; one shared `API_KEY` (Bearer) guards `/api`, `/v1` and `/mcp`, constant-time comparison, `/` and `/health` stay open for the page and health probes
+- [ ] **Next:** Kubernetes (agent + Qdrant in a local cluster, Ollama on the GPU outside it), then AWS
+- [ ] **Later:** user-written test questions, full public-domain texts, optional spoken answers (local TTS)
 - [ ] **6. (optional) Fine-tuning:** LoRA adapter trained on a free cloud GPU, served back through Ollama
 
 ## Models and licences
@@ -104,6 +120,7 @@ Raw status: http://localhost:8000/health.
 ## Privacy
 
 - All ports are bound to `127.0.0.1`: nothing is reachable from other devices.
+- Set `API_KEY` before the agent is reachable from anywhere else (a cluster, a cloud server).
 - Your files stay in `./data`, which is excluded from git.
 
 ## Documentation

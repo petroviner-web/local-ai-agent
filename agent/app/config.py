@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     # MCP write tools (index_url, index_folder, add_note): off unless switched on in .env
     mcp_allow_write: bool = False
 
+    # API key for /api, /v1 and /mcp ("Authorization: Bearer <key>"). Empty = no key needed,
+    # fine while the ports listen only on 127.0.0.1; required once the agent runs in a cluster
+    # or a cloud. Generate one with: python -c "import secrets; print(secrets.token_urlsafe(32))"
+    api_key: str = ""
+
     @property
     def mcp_exclude(self) -> list[str]:
         return [p.strip() for p in self.mcp_exclude_csv.split(",") if p.strip()]

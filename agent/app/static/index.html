@@ -145,6 +145,26 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+
+    // API key (API_KEY in .env): every request carries it as "Authorization: Bearer ...".
+    // Without a key on the server nothing changes. With one, the first 401 asks for it once
+    // and the page keeps it in this browser (localStorage).
+    const plainFetch = window.fetch.bind(window);
+    window.fetch = async (url, options = {}) => {
+      const attempt = () => {
+        const headers = new Headers(options.headers || {});
+        const key = localStorage.getItem("apiKey");
+        if (key) headers.set("Authorization", "Bearer " + key);
+        return plainFetch(url, { ...options, headers });
+      };
+      let res = await attempt();
+      if (res.status === 401) {
+        const key = prompt("This agent needs an API key (API_KEY in .env):");
+        if (key) { localStorage.setItem("apiKey", key.trim()); res = await attempt(); }
+      }
+      return res;
+    };
+
     let models = [];
     let history = [];   // the whole conversation is sent each time: the model itself has no memory
     let busy = false;

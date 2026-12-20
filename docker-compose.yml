@@ -57,6 +57,7 @@ services:
       - CHAT_GPU_LAYERS=${CHAT_GPU_LAYERS:-22}    # see config.py: leaves GPU room for bge-m3
       - MCP_EXCLUDE=${MCP_EXCLUDE:-}              # sources never returned over MCP (see mcp_server.py)
       - MCP_ALLOW_WRITE=${MCP_ALLOW_WRITE:-false} # MCP tools that add knowledge (off by default)
+      - API_KEY=${API_KEY:-}                      # empty = no key; set it before exposing the agent
       - DATA_DIR=/data
       - PROJECTS_DIR=/projects
     volumes:

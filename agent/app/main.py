@@ -15,7 +15,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import agent, knowledge, mcp_server, ollama_client, rag, whisper_client
+from . import answer, knowledge, mcp_server, ollama_client, openai_api, whisper_client
+from .auth import ApiKeyMiddleware
 from .config import settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -30,6 +31,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Local AI Agent", version="0.3.0", lifespan=lifespan)
 app.include_router(knowledge.router)   # phase 2: ingestion, sources, test search
+app.include_router(openai_api.router)  # /v1/...: the same agent for apps that speak the OpenAI API
+app.add_middleware(ApiKeyMiddleware)   # API_KEY in .env: every route except / and /health needs it
 
 
 def _has_model(available: list[str], wanted: str) -> bool:
@@ -119,24 +122,11 @@ async def chat(req: ChatRequest) -> StreamingResponse:
     history = [m.model_dump() for m in req.messages[:-1]]
     question = req.messages[-1].content
 
-    async def events():
-        if req.mode == "agent":
-            async for event in agent.run(req.model, history, question, req.think, req.collection):
-                yield json.dumps(event, ensure_ascii=False) + "\n"
-            return
-        hits = None
-        if req.mode == "rag":
-            try:
-                hits = await rag.retrieve(question, history, req.collection)
-            except httpx.HTTPError as exc:
-                yield json.dumps({"type": "error", "text": f"Search failed: {exc}"}) + "\n"
-                return
-            yield json.dumps(rag.sources_event(hits), ensure_ascii=False) + "\n"
-        messages = rag.build_messages(history, question, hits)
-        async for event in ollama_client.chat_stream(req.model, messages, req.think):
+    async def lines():
+        async for event in answer.events(req.mode, req.model, history, question, req.think, req.collection):
             yield json.dumps(event, ensure_ascii=False) + "\n"
 
-    return StreamingResponse(events(), media_type="application/x-ndjson")
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 
 @app.get("/")
