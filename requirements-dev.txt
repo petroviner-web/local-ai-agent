@@ -1,0 +1,7 @@
+# Development tools: tests and lint. Not part of any Docker image.
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements-dev.txt        (Linux/CI: .venv/bin/pip)
+-r agent/requirements.txt   # the tests import the agent's own code
+
+pytest>=8.3                 # test runner (MIT)
+ruff>=0.8                   # linter: finds bugs and style problems in milliseconds (MIT)

@@ -199,7 +199,7 @@ async def load_media(path: Path, source: str) -> Document | None:
     1000-character chunks a 1-minute meeting became one chunk about four topics, its vector a
     blurry average, and questions about one topic scored too low to be found.
     """
-    from . import whisper_client                    # imported here: only needed for media files
+    from . import whisper_client  # imported here: only needed for media files
 
     if path.stat().st_size > MAX_MEDIA_BYTES:
         return None

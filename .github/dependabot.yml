@@ -1,0 +1,17 @@
+# Dependabot opens a pull request when a newer version of a dependency exists.
+# The CI above then tests that pull request before anything is merged.
+version: 2
+updates:
+  - package-ecosystem: github-actions     # actions/checkout@v4 -> v5 ...
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: pip
+    directories: [/agent, /whisper, /]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker             # python:3.12-slim base images
+    directories: [/agent, /whisper]
+    schedule:
+      interval: monthly

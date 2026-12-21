@@ -6,7 +6,7 @@ _LAT = ["A", "B", "V", "G", "D", "Đ", "E", "Ž", "Z", "I", "J", "K", "L", "Lj",
         "T", "Ć", "U", "F", "H", "C", "Č", "Dž", "Š",
         "a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i", "j", "k", "l", "lj", "m", "n", "nj", "o", "p", "r", "s",
         "t", "ć", "u", "f", "h", "c", "č", "dž", "š"]
-_MAP = dict(zip(_CYR, _LAT))
+_MAP = dict(zip(_CYR, _LAT, strict=True))   # 60 letters each: a missing one would shift all others
 
 
 def to_latin(text: str) -> str:

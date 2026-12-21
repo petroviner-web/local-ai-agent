@@ -30,7 +30,7 @@ MAX_FILES_PER_JOB = 3000
 # ---------------------------------------------------------------- catalogue
 
 def source_id(source: str) -> str:
-    return hashlib.sha1(source.encode()).hexdigest()[:16]
+    return hashlib.sha1(source.encode(), usedforsecurity=False).hexdigest()[:16]   # an ID, not a password hash
 
 
 def load_catalogue() -> dict:
@@ -109,7 +109,7 @@ async def store_document(doc: Document, content_hash: str, cat: dict) -> int:
         batch = doc.chunks[start : start + settings.embed_batch]
         vectors = await ollama_client.embed([c["text"] for c in batch])
         points = []
-        for offset, (chunk, vector) in enumerate(zip(batch, vectors)):
+        for offset, (chunk, vector) in enumerate(zip(batch, vectors, strict=True)):   # one vector per chunk, or fail loudly
             index = start + offset
             points.append({
                 "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{sid}:{index}")),

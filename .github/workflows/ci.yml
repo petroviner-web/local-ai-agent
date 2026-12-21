@@ -1,0 +1,116 @@
+# CI: on every push and pull request a clean GitHub machine checks the project.
+# Four jobs run side by side; a red one blocks the merge (once branch protection is on).
+#
+#   test      ruff (lint) + pytest (unit tests)            ~1 min
+#   docker    the agent and whisper images still build     ~3-6 min (cached after the first run)
+#   k8s       the Kubernetes manifests are valid           ~20 s
+#   security  no secrets in git history, no known-vulnerable packages
+#
+# Not here: the eval (eval/run_eval.py). It needs a GPU, the models and your private knowledge
+# base, so it runs on your own computer. See docs/sr/13-ci.md.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:            # "Run workflow" button on GitHub
+
+# Least privilege: the jobs only read the code. Nothing is published from CI.
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run that is still going for the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"            # same Python as the Docker images
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            agent/requirements.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff (lint)
+        run: ruff check . --output-format github    # problems show up as notes on the changed lines
+      - name: Pytest
+        run: pytest
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        service: [agent, whisper]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: false                       # only "does it build?"; publishing is step 3 (CD)
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  k8s:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder for the paths up.ps1 writes on your computer
+        run: |
+          cat > k8s/local-paths.yaml <<'EOF'
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: agent
+          spec:
+            template:
+              spec:
+                volumes:
+                  - name: data
+                    hostPath:
+                      path: /ci/data
+                  - name: projects
+                    hostPath:
+                      path: /ci/projects
+          EOF
+      - name: Render with Kustomize (kubectl is preinstalled on GitHub runners)
+        run: kubectl kustomize k8s > rendered.yaml
+      - name: Validate against the Kubernetes schemas (kubeconform)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work ghcr.io/yannh/kubeconform:v0.6.7 \
+            -strict -summary -kubernetes-version 1.32.0 rendered.yaml
+
+  security:
+    name: Secrets + vulnerable packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                    # the whole history: a key deleted later is still in old commits
+      - name: Gitleaks (secrets in any commit)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git /repo --redact --verbose
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip-audit (known vulnerabilities in our dependencies)
+        run: |
+          pip install pip-audit
+          pip-audit -r agent/requirements.txt
+          pip-audit -r whisper/requirements.txt

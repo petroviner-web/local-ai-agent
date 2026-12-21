@@ -47,6 +47,7 @@ CYR = dict(zip(
      "T", "Ć", "U", "F", "H", "C", "Č", "Dž", "Š",
      "a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i", "j", "k", "l", "lj", "m", "n", "nj", "o", "p", "r", "s",
      "t", "ć", "u", "f", "h", "c", "č", "dž", "š"],
+    strict=True,                                  # 60 letters each: a missing one would shift all others
 ))
 
 

@@ -15,12 +15,13 @@ Each tool here covers a known weakness of a small language model:
 import ast
 import math
 import operator
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from . import ingest
 from .config import settings
-from .rag import location   # same "page 3 / lines 10-20 / section" labels as in RAG
+from .rag import location  # same "page 3 / lines 10-20 / section" labels as in RAG
 
 # ------------------------------------------------------------------ descriptions (sent to the model)
 
@@ -110,8 +111,17 @@ def _eval(node: ast.AST) -> float:
     raise ValueError(f"not allowed in a calculation: {ast.dump(node)[:60]}")
 
 
+def decimal_commas(expr: str) -> str:
+    """Serbian "3,5" means 3.5, but in round(pi, 2) or log(8, 2) the comma separates arguments.
+    (Found by the unit tests: replacing every comma broke both functions.)
+    So a comma between digits is a decimal comma only when the expression calls no function."""
+    if re.search(r"[a-z]\s*\(", expr):
+        return expr
+    return re.sub(r"(?<=\d),(?=\d)", ".", expr)
+
+
 def calculator(expression: str) -> str:
-    expr = expression.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
+    expr = decimal_commas(expression.replace("×", "*").replace("÷", "/").replace("^", "**"))
     try:
         value = _eval(ast.parse(expr, mode="eval"))
     except (SyntaxError, ValueError, TypeError, ZeroDivisionError, OverflowError) as exc:

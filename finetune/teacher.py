@@ -34,10 +34,10 @@ import re
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,12 +93,12 @@ class Api:
             except urllib.error.HTTPError as exc:
                 text = exc.read().decode(errors="replace")[:300]
                 if exc.code == 403:
-                    raise SystemExit(f"403 from Token Lab: the key's 30-day access has ended or is invalid. {text}")
+                    raise SystemExit(f"403 from Token Lab: the key's 30-day access has ended or is invalid. {text}") from None
                 if exc.code == 429 or exc.code >= 500:
                     pause = int(exc.headers.get("Retry-After") or 10 * (attempt + 1))
                     print(f"    {exc.code}, waiting {pause} s ({text[:120]})", flush=True)
                     if exc.code == 429 and "point" in text.lower():
-                        raise SystemExit(f"Token Lab points are used up: {text}")
+                        raise SystemExit(f"Token Lab points are used up: {text}") from None
                     time.sleep(pause)
                     continue
                 raise RuntimeError(f"HTTP {exc.code}: {text}") from None
@@ -182,8 +182,15 @@ def _eval(node: ast.AST) -> float:
     raise ValueError(f"not allowed in a calculation: {ast.dump(node)[:60]}")
 
 
+def decimal_commas(expr: str) -> str:
+    """Copy of tools.decimal_commas: "3,5" is 3.5, but round(pi, 2) keeps its comma."""
+    if re.search(r"[a-z]\s*\(", expr):
+        return expr
+    return re.sub(r"(?<=\d),(?=\d)", ".", expr)
+
+
 def calculator(expression: str) -> str:
-    expr = expression.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
+    expr = decimal_commas(expression.replace("×", "*").replace("÷", "/").replace("^", "**"))
     try:
         value = _eval(ast.parse(expr, mode="eval"))
     except (SyntaxError, ValueError, TypeError, ZeroDivisionError, OverflowError) as exc:

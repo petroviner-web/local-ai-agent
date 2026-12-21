@@ -1,0 +1,33 @@
+# Settings for the development tools only (pytest, ruff). The apps themselves are built from
+# agent/requirements.txt and whisper/requirements.txt by their Dockerfiles.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The tests import the agent ("app"), the eval script and the fine-tuning scripts directly.
+pythonpath = ["agent", "eval", "finetune"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 150
+target-version = "py311"
+extend-exclude = ["data", "gpu/build"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes (unused names, undefined names), B bugbear (likely bugs),
+# S bandit (security), UP pyupgrade (old syntax), I import order
+select = ["E", "W", "F", "B", "S", "UP", "I"]
+ignore = [
+    "S101",   # assert is how pytest tests are written
+    "S311",   # random is used for test data and sampling, never for secrets
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's way to declare upload and form fields is a call in the default: that is intended.
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+# urlopen in helper scripts: the URLs are our own settings (Token Lab, localhost agent, Qdrant),
+# never user or model input, so a file:// URL cannot sneak in.
+"finetune/*" = ["S310"]
+"gpu/scripts/*" = ["S310"]

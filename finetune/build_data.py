@@ -99,7 +99,9 @@ def agent_prompt_parts() -> dict:
     now = re.search(r'overview \+= f"(.*?)\{tools\.current_datetime\(\)\}(.*?)"', source)
     if not head or not now:
         raise SystemExit("agent.py: overview / Now: lines not found - did the agent code change?")
-    unescape = lambda s: s.encode().decode("unicode_escape")
+    def unescape(s: str) -> str:              # "\\n" in the source -> a real line break
+        return ast.literal_eval(f'"{s}"')
+
     return {"overview_head": unescape(head.group(1)),
             "now_line": unescape(now.group(1)) + "{now}" + unescape(now.group(2))}
 
@@ -218,34 +220,33 @@ def fmt_number(value: float) -> list[str]:
 def calc_task(rng: random.Random, lang: str) -> dict:
     a, b, c = rng.randint(12, 999), rng.randint(3, 99), rng.randint(2, 500)
     p = rng.choice([5, 10, 15, 18, 20, 25, 30, 40])
-    sq = rng.randint(4, 99) ** 2
+    root = rng.randint(4, 99)
+    sq = root ** 2
+    fuel, h = rng.randint(5, 9), c % 12 + 1
+    # (question, the expression a good answer would calculate, its value computed here in Python)
     templates = {
         "sr": [
-            (f"Koliko je {a} * {b}?", f"{a}*{b}"),
-            (f"Izračunaj {a} + {b} - {c}.", f"{a}+{b}-{c}"),
-            (f"Koliko je {p}% od {a * 10}?", f"{a * 10}*{p}/100"),
-            (f"Koliki je kvadratni koren iz {sq}?", f"sqrt({sq})"),
-            (f"Podeli {a * b} sa {b}.", f"{a * b}/{b}"),
-            (f"Koliko je {b} na kvadrat?", f"{b}**2"),
-            (f"Imam {b} kutija sa po {c} jabuka. Koliko je to ukupno jabuka?", f"{b}*{c}"),
-            (f"Auto troši {rng.randint(5, 9)} litara na 100 km. Koliko litara potroši na {a} km?", None),
-            (f"Plata je {a * 100} dinara, a porez je {p}%. Koliko dinara je porez?", f"{a * 100}*{p}/100"),
-            (f"Ako jedna knjiga košta {c} dinara, koliko koštaju {b} knjige?", f"{c}*{b}"),
+            (f"Koliko je {a} * {b}?", f"{a}*{b}", a * b),
+            (f"Izračunaj {a} + {b} - {c}.", f"{a}+{b}-{c}", a + b - c),
+            (f"Koliko je {p}% od {a * 10}?", f"{a * 10}*{p}/100", a * 10 * p / 100),
+            (f"Koliki je kvadratni koren iz {sq}?", f"sqrt({sq})", root),
+            (f"Podeli {a * b} sa {b}.", f"{a * b}/{b}", a),
+            (f"Koliko je {b} na kvadrat?", f"{b}**2", b * b),
+            (f"Imam {b} kutija sa po {c} jabuka. Koliko je to ukupno jabuka?", f"{b}*{c}", b * c),
+            (f"Auto troši {fuel} litara na 100 km. Koliko litara potroši na {a} km?", f"{fuel}*{a}/100", fuel * a / 100),
+            (f"Plata je {a * 100} dinara, a porez je {p}%. Koliko dinara je porez?", f"{a * 100}*{p}/100", a * p),
+            (f"Ako jedna knjiga košta {c} dinara, koliko koštaju {b} knjige?", f"{c}*{b}", c * b),
         ],
         "en": [
-            (f"What is {a} times {b}?", f"{a}*{b}"),
-            (f"Calculate {a} + {b} - {c}.", f"{a}+{b}-{c}"),
-            (f"What is {p}% of {a * 10}?", f"{a * 10}*{p}/100"),
-            (f"What is the square root of {sq}?", f"sqrt({sq})"),
-            (f"A train goes {b} km/h for {c % 12 + 1} hours. How far does it travel?", f"{b}*{c % 12 + 1}"),
-            (f"I have {a} euros and spend {c % a}. How much is left?", f"{a}-{c % a}"),
+            (f"What is {a} times {b}?", f"{a}*{b}", a * b),
+            (f"Calculate {a} + {b} - {c}.", f"{a}+{b}-{c}", a + b - c),
+            (f"What is {p}% of {a * 10}?", f"{a * 10}*{p}/100", a * 10 * p / 100),
+            (f"What is the square root of {sq}?", f"sqrt({sq})", root),
+            (f"A train goes {b} km/h for {h} hours. How far does it travel?", f"{b}*{h}", b * h),
+            (f"I have {a} euros and spend {c % a}. How much is left?", f"{a}-{c % a}", a - c % a),
         ],
     }
-    question, expr = rng.choice(templates[lang])
-    if expr is None:                                       # the fuel template: numbers are in the text
-        litres, km = re.findall(r"\d+", question)[:2]
-        expr = f"{litres}*{km}/100"
-    value = eval(expr, {"sqrt": lambda x: x ** 0.5})       # our own fixed templates, never model text
+    question, expr, value = rng.choice(templates[lang])
     return {"question": question, "expression": expr, "must_include": [fmt_number(value)],
             "expected_tools": ["calculator"]}
 
@@ -299,7 +300,10 @@ PRIVATE_TOPICS = [
 
 def build_tasks(chunks: list[dict], rng: random.Random, timezone: str) -> list[dict]:
     held_sources, held_answers = held_out()
-    is_held = lambda src: any(h in src.lower() for h in held_sources)
+
+    def is_held(src: str) -> bool:
+        return any(h in src.lower() for h in held_sources)
+
     library = [c for c in chunks if c["collection"] == "biblioteka" and not c["source"].endswith("SOURCES.md")
                and len(c["text"]) >= 400 and not is_held(c["source"])]
     quiz = json.loads((DATA / "inbox" / "quiz" / "quiz.json").read_text(encoding="utf-8"))
