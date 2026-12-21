@@ -15,4 +15,4 @@ mcp>=2.3,<3.0
 # Phase 2: reading documents (all permissive licences: BSD / MIT / Apache 2.0)
 pypdf>=5.0                  # text from PDF files
 python-docx>=1.1            # text from Word .docx files
-trafilatura>=2.0            # main text of a web page, without menus and ads
+trafilatura>=2.4.0            # main text of a web page, without menus and ads
