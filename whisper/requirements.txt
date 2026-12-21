@@ -1,5 +1,5 @@
 # Speech-to-text: Whisper re-implemented on CTranslate2 (fast, int8 on GPU and CPU). MIT licence.
-faster-whisper>=1.1,<2.0
+faster-whisper>=1.2.1,<2.0
 # PyAV decodes audio/video. Pinned below 19: av 19 removed the `metadata_errors` argument that
 # faster-whisper 1.2 still passes ("open() got an unexpected keyword argument"). 18.1 works in StefClip.
 av>=12,<19
