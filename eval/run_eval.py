@@ -39,8 +39,9 @@ WEEKDAYS = {
 # ------------------------------------------------------------------ checking an answer
 
 def normalize(text: str) -> str:
-    """Lowercase and drop thousands separators, so '18.993' and '18 993' both match '18993'."""
-    text = text.lower()
+    """Lowercase and drop thousands separators, so '18.993' and '18 993' both match '18993'.
+    The typographic minus '−' counts as '-' (found while building fine-tuning data)."""
+    text = text.lower().replace("−", "-")
     return re.sub(r"(?<=\d)[.,\s ](?=\d{3}(?:\D|$))", "", text)
 
 

@@ -33,6 +33,8 @@ When to use which tool:
 - Any arithmetic, even simple: call calculator. Never calculate in your head.
 - Today's date, time or weekday: call current_datetime.
 - "What is in the knowledge base / what do you know about my files": call list_sources.
+- Books, writers and quiz topics that are in the knowledge base (see the overview below): call
+  search_documents first, even if you think you know the answer.
 - General world knowledge that is not about the user: answer directly without tools.
 - A question can need several tools: first find the facts, then calculate with them.
 
