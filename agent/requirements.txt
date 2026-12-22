@@ -1,18 +1,18 @@
 # Web framework and the server that runs it
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.30,<1.0
-python-multipart>=0.0.9     # file uploads in FastAPI
+fastapi>=0.168.3,<1.0
+uvicorn[standard]>=0.58.0,<1.0
+python-multipart>=0.0.37     # file uploads in FastAPI
 
 # HTTP client: we talk to Ollama and Qdrant over their plain HTTP APIs
-httpx>=0.27,<1.0
+httpx>=0.29.0,<1.0
 
 # Reads settings from environment variables (set in docker-compose.yml)
-pydantic-settings>=2.4,<3.0
+pydantic-settings>=2.16.4,<3.0
 
 # MCP: the knowledge base as tools for other AI apps (official SDK; 2.x renamed FastMCP to MCPServer)
-mcp>=2.3,<3.0
+mcp>=2.4.0,<3.0
 
 # Phase 2: reading documents (all permissive licences: BSD / MIT / Apache 2.0)
-pypdf>=5.0                  # text from PDF files
-python-docx>=1.1            # text from Word .docx files
-trafilatura>=2.0            # main text of a web page, without menus and ads
+pypdf>=7.4.1                  # text from PDF files
+python-docx>=1.2.0            # text from Word .docx files
+trafilatura>=2.4.0            # main text of a web page, without menus and ads
