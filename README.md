@@ -87,7 +87,7 @@ Raw status: http://localhost:8000/health.
 - [x] **0–1. Skeleton & models:** Docker Compose with Ollama (GPU), Qdrant and the agent; health check; streamed chat with a model picker (instruct vs thinking models)
 - [x] **2. Ingestion:** PDF, Word, Markdown/text, source code and web pages → structure-aware chunks → embeddings → Qdrant; content-hash skipping, secret filtering, background jobs, test search (cross-lingual)
 - [x] **3. RAG chat:** question → retrieval (score threshold, follow-up aware) → streamed answer citing [1], [2]… with expandable sources; GPU memory split so the embedding and chat models stay loaded together on a 4 GB card
-- [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`docs/sr/05-hip-gpu-pretraga.md`](docs/sr/05-hip-gpu-pretraga.md))
+- [x] **GPU side module (`gpu/`):** the vector search written by hand as a CUDA kernel (naive vs. warp-per-row), ported to **HIP** with hipify + manual warp-size fixes, run on the NVIDIA GPU through HIP's NVIDIA backend: 26× faster than one CPU core on 100k vectors, same top-5 as the CPU, ~117 GB/s memory bandwidth (see [`gpu/README.md`](gpu/README.md))
 - [x] **4. Agent:** tool calling loop (search_documents, safe AST calculator, current_datetime, list_sources), steps shown above the answer; measured small-model tool-selection failures and fixed them (few-shot rules, relevance-gated automatic first search, date in the system prompt)
 - [x] **5. Evaluation:** fixed 26-question set + runner (`eval/`): answer accuracy, retrieval hit@k/MRR, tool choice, fake citations, latency. Model alone 27% → RAG 85% → agent **26/26**; on questions about the user's documents 6% → 100%. The eval exposed two bugs (context overflow from long code chunks, tool calls written as text), both fixed and re-measured
 - [x] **6. Speech (Whisper):** separate `whisper` service (faster-whisper large-v3-turbo, int8, GPU): audio/video indexed with timestamps ("meeting.wav @ 0:32–0:55"), 🎤 voice questions (~3.5 s per question once loaded); chat model, embedding model and Whisper share the 4 GB GPU. Eval on audio questions: one big transcript chunk → 1/4, smaller transcript chunks → 4/4. Full 30-question eval afterwards: agent 29/30, documents still 16/16
@@ -129,3 +129,8 @@ Raw status: http://localhost:8000/health.
 ## Documentation
 
 Step-by-step notes on what was built and why (in Serbian) are in [`docs/sr/`](docs/sr/).
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). Models, images and
+libraries it uses keep their own licences (see the table above).
