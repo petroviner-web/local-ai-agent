@@ -257,6 +257,24 @@ class Tools:
 
 LANG = {"sr": "Serbian (Latin script; use Serbian words, not Croatian ones)", "en": "English"}
 
+_CYR = dict(zip("абвгдђежзијклљмнњопрстћуфхцчџш",
+                ["a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i", "j", "k", "l", "lj", "m", "n", "nj", "o", "p",
+                 "r", "s", "t", "ć", "u", "f", "h", "c", "č", "dž", "š"]))
+
+
+def latin(text: str) -> str:
+    """Serbian Cyrillic -> Latin. The author sometimes translates into Cyrillic although asked not to;
+    the mapping is one to one, so fixing it in code is safer than dropping the task."""
+    out = []
+    for ch in text:
+        low = ch.lower()
+        if low in _CYR:
+            lat = _CYR[low]
+            out.append(lat if ch == low else lat[0].upper() + lat[1:])
+        else:
+            out.append(ch)
+    return "".join(out)
+
 
 def author(api: Api, model: str, task: dict, writers: str) -> tuple[str, str | None]:
     """Returns (question, reference answer or None)."""
@@ -300,7 +318,10 @@ def author(api: Api, model: str, task: dict, writers: str) -> tuple[str, str | N
     else:
         raise ValueError(f"unknown kind {kind}")
     data = json_from(api.chat(model, [{"role": "user", "content": prompt}], temperature=0.8, max_tokens=400)["content"])
-    return str(data["question"]).strip(), (str(data["answer"]).strip() if data.get("answer") else None)
+    question, answer = str(data["question"]).strip(), (str(data["answer"]).strip() if data.get("answer") else None)
+    if task["lang"] == "sr":
+        question, answer = latin(question), (latin(answer) if answer else None)
+    return question, answer
 
 
 # ------------------------------------------------------------------ 2. act (the agent loop)
@@ -320,24 +341,42 @@ Extra guidance for this run:
 - Keep the final answer short: 1-3 sentences, the direct answer first. No headings, no long lists.
 - For anything about the knowledge base, use only facts that appear in the tool results. Do not add
   background from your own memory, and never quote text that is not in the tool results.
-- For books, writers and trivia questions, call search_documents before answering, even if you know it.
+- For books, writers and any factual trivia question (history, geography, science, art, film, sport,
+  "what does X stand for"), ALWAYS call search_documents before answering, even if you know the answer:
+  the knowledge base has a quiz collection, and answers must come from it.
+- Explanations, how-tos, advice and small talk need no tools: answer them directly.
 - For list_sources: give the number of sources and a few example titles, nothing invented.
+- Use the calculator for every arithmetic step, even a simple difference of two years.
 - Answer in the language of the question: an English question gets an English answer."""
 
 
-def act(api: Api, model: str, p: dict, tools: Tools, question: str, now: str) -> tuple[list[dict], list[str], str]:
+SEARCH_NUDGE = ("(Note for this run: this question must be answered from the knowledge base. "
+                "Call search_documents first, then answer from what it returns.)")
+
+
+def act(api: Api, model: str, p: dict, tools: Tools, question: str, now: str,
+        must_search: bool = False) -> tuple[list[dict], list[str], str]:
     """Run the agent loop with the teacher as the brain.
-    Returns (trajectory for training, tool names in order, final answer)."""
+    Returns (trajectory for training, tool names in order, final answer).
+    must_search: if the teacher answers from memory, that answer is thrown away and it is reminded
+    once (the reminder is only in api_messages, never in the trajectory the student learns from)."""
     system = system_prompt(p, now)
     api_messages = [{"role": "system", "content": system + TEACHER_EXTRA}, {"role": "user", "content": question}]
     trajectory = [{"role": "system", "content": system}, {"role": "user", "content": question}]
     used: list[str] = []
     steps = p["settings"]["agent_max_steps"]
+    nudged = False
     for step in range(steps):
         last = step == steps - 1                    # as in the agent: no tools in the last round
         msg = api.chat(model, api_messages, None if last else p["tool_specs"])
         calls = msg.get("tool_calls") or []
         content = clean(msg.get("content"))
+        if not calls and must_search and not used and not nudged and not last:
+            nudged = True
+            api_messages[1] = {"role": "user", "content": question + "\n\n" + SEARCH_NUDGE}
+            msg = api.chat(model, api_messages, p["tool_specs"])
+            calls = msg.get("tool_calls") or []
+            content = clean(msg.get("content"))
         if not calls:
             trajectory.append({"role": "assistant", "content": content})
             return trajectory, used, content
@@ -369,11 +408,12 @@ def normalize(text: str) -> str:
 def checks(task: dict, used: list[str], answer: str, trajectory: list[dict], reference: str | None) -> dict:
     expected = task.get("expected_tools")
     excerpts = sum(len(re.findall(r"^\[\d+\] ", m["content"], re.M)) for m in trajectory if m.get("name") == "search_documents")
-    cited = [int(n) for n in re.findall(r"\[(\d+)\]", answer)]
+    prose = re.sub(r"```.*?```|`[^`\n]*`", "", answer, flags=re.DOTALL)   # code like lista[n] is not a citation
+    cited = [int(n) for n in re.findall(r"\[(\d+)\]", prose)]
     result = {
         "answered": bool(answer.strip()) and "<tool_call>" not in answer,
         "tools": (expected is None or (not used if expected == [] else all(t in used for t in expected))),
-        "citations": "[n]" not in answer.lower() and all(1 <= n <= excerpts for n in cited),
+        "citations": "[n]" not in prose.lower() and all(1 <= n <= excerpts for n in cited),
         "script": task["lang"] != "sr" or not re.search(r"[\u0400-\u04FF]", answer + trajectory[1]["content"]),
         "text_tool_call": not re.search(r"\b(calculator|search_documents|current_datetime|list_sources)\s*\(", answer),
     }
@@ -394,7 +434,9 @@ def judge(api: Api, model: str, task: dict, question: str, reference: str | None
         "sources": "A good answer summarizes or lists what is in the knowledge base, based on the list_sources result.",
         "general": "Judge the answer by your own knowledge: it must be correct and helpful.",
     }.get(task["kind"], f"Reference answer: {reference}" if reference else "Judge correctness from the tool results.")
-    prompt = (f"You are grading an assistant's answer. In this conversation today is {task['now']}.\n"
+    prompt = (f"You are grading an assistant's answer. In this conversation today is {task['now']}. The assistant's "
+              f"system prompt states this date and time, so a date answer given without any tool is grounded, "
+              f"not invented: judge it against this date.\n"
               f"Question: {question}\n{expectation}\n\n"
               f"Tool results the assistant saw:\n{seen}\n\nAssistant's answer:\n{answer}\n\n"
               f"The answer passes only if ALL hold: (1) it is factually correct (consistent with the reference / tool "
@@ -474,7 +516,8 @@ def main() -> None:
         try:
             question, reference = author(api, args.model, task, writers)
             tools = Tools(args.agent, prompts, task["now"])
-            trajectory, used, answer = act(api, args.model, prompts, tools, question, task["now"])
+            trajectory, used, answer = act(api, args.model, prompts, tools, question, task["now"],
+                                           must_search="search_documents" in (task.get("expected_tools") or []))
             result = checks(task, used, answer, trajectory, reference)
             ok = all(result.values())
             if ok:                                  # the judge is asked only when everything else passed
