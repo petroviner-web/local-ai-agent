@@ -132,5 +132,18 @@ Step-by-step notes on what was built and why (in Serbian) are in [`docs/sr/`](do
 
 ## License
 
-The code in this repository is released under the [MIT License](LICENSE). Models, images and
-libraries it uses keep their own licences (see the table above).
+Copyright (C) 2026 Stefan Petrović
+
+The code in this repository is free software: you can redistribute it and/or modify it under
+the terms of the [GNU General Public License](LICENSE) as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version. It is
+distributed WITHOUT ANY WARRANTY; see the license for details.
+
+Models, images and libraries it uses keep their own licences (see the table above).
+
+**Additional permission under GNU GPL version 3 section 7:** if you modify this program, or
+any covered work, by linking or combining it with NVIDIA CUDA libraries (or a modified
+version of those libraries), containing parts covered by the terms of the NVIDIA software
+license, the licensor of this program grants you additional permission to convey the
+resulting work. (The `gpu/` module and the `whisper` image use CUDA, which is not
+GPL-compatible on its own.)
