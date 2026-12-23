@@ -259,7 +259,7 @@ LANG = {"sr": "Serbian (Latin script; use Serbian words, not Croatian ones)", "e
 
 _CYR = dict(zip("абвгдђежзијклљмнњопрстћуфхцчџш",
                 ["a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i", "j", "k", "l", "lj", "m", "n", "nj", "o", "p",
-                 "r", "s", "t", "ć", "u", "f", "h", "c", "č", "dž", "š"]))
+                 "r", "s", "t", "ć", "u", "f", "h", "c", "č", "dž", "š"], strict=True))
 
 
 def latin(text: str) -> str:
