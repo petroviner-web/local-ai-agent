@@ -56,7 +56,7 @@ to Ollama and Qdrant over their plain HTTP APIs, so every step is visible and ex
 ## Requirements
 
 - Docker Desktop (Windows: WSL 2 backend) or Docker Engine with Compose
-- An NVIDIA GPU with a recent driver (developed on a GTX 1650, 4 GB VRAM).
+- An NVIDIA GPU with a recent driver.
   Without a GPU, remove the `deploy:` block of the `ollama` service in
   `docker-compose.yml`; it then runs on the CPU, more slowly.
 - About 10 GB of free disk space for models
