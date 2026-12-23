@@ -134,16 +134,25 @@ Step-by-step notes on what was built and why (in Serbian) are in [`docs/sr/`](do
 
 Copyright (C) 2026 Stefan Petrović
 
-The code in this repository is free software: you can redistribute it and/or modify it under
-the terms of the [GNU General Public License](LICENSE) as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later version. It is
-distributed WITHOUT ANY WARRANTY; see the license for details.
+This project is **dual-licensed**:
 
-Models, images and libraries it uses keep their own licences (see the table above).
+1. **Open source: [GNU Affero General Public License v3](LICENSE)** (AGPL-3.0-or-later).
+   You can use, study, modify and share the code for free. If you distribute it, or run a
+   modified version as a network service (a website, an API, a SaaS product), you must make
+   the complete source code of your version available under the same license.
+2. **Commercial license:** if you want to use this code in a product or service without
+   releasing your own source code under the AGPL, a separate commercial license is available.
+   Contact me through my GitHub profile: [@petroviner-web](https://github.com/petroviner-web).
 
-**Additional permission under GNU GPL version 3 section 7:** if you modify this program, or
+The code is distributed WITHOUT ANY WARRANTY; see the license for details. Models, images and
+libraries it uses keep their own licences (see the table above).
+
+**Additional permission under GNU AGPL version 3 section 7:** if you modify this program, or
 any covered work, by linking or combining it with NVIDIA CUDA libraries (or a modified
 version of those libraries), containing parts covered by the terms of the NVIDIA software
 license, the licensor of this program grants you additional permission to convey the
 resulting work. (The `gpu/` module and the `whisper` image use CUDA, which is not
 GPL-compatible on its own.)
+
+Contributions: by sending a pull request you agree that your contribution may be
+distributed under both licenses above.
