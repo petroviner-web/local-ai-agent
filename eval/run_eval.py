@@ -70,9 +70,11 @@ def citation_problems(answer: str, source_count: int) -> int:
 
 # ------------------------------------------------------------------ calling the app
 
-def ask(client: httpx.Client, model: str, mode: str, question: str) -> dict:
+def ask(client: httpx.Client, model: str, mode: str, question: str, think: bool | None = None) -> dict:
     t0 = time.time()
     body = {"model": model, "mode": mode, "messages": [{"role": "user", "content": question}]}
+    if think is not None:                 # only for thinking models (qwen3:1.7b, qwen3:4b); others reject it
+        body["think"] = think
     resp = client.post(f"{API}/api/chat", json=body)
     seconds = time.time() - t0
     answer, sources, tools_called, errors, auto_search_used = "", [], [], [], False
@@ -132,7 +134,7 @@ def run_retrieval(client: httpx.Client, questions: list[dict], k: int = 5) -> di
 
 
 def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], model: str,
-                results: list[dict], save) -> list[dict]:
+                results: list[dict], save, think: bool | None = None) -> list[dict]:
     """Ask every question in every mode. `results` may already hold answers from an interrupted
     run (--resume): those are skipped. After every answer `save` writes the file, so stopping a
     long run never loses the answers that are already done."""
@@ -141,7 +143,7 @@ def run_answers(client: httpx.Client, questions: list[dict], modes: list[str], m
         for q in questions:
             if (mode, q["id"]) in done:
                 continue
-            r = ask(client, model, mode, q["question"])
+            r = ask(client, model, mode, q["question"], think)
             r.update({
                 "id": q["id"], "category": q["category"], "mode": mode,
                 "correct": is_correct(r["answer"], expected_groups(q)),
@@ -202,7 +204,11 @@ def main() -> None:
     ap.add_argument("--only", default="", help="comma-separated question ids")
     ap.add_argument("--out", default="/data/eval")
     ap.add_argument("--resume", default="", help="a .json of an interrupted run: skip answers it already has")
+    ap.add_argument("--think", choices=["default", "on", "off"], default="default",
+                    help="thinking models only: 'off' compares them fairly with the fine-tuned student, "
+                         "which was trained without thinking")
     args = ap.parse_args()
+    think = {"default": None, "on": True, "off": False}[args.think]
 
     questions = json.loads(Path(__file__).with_name("questions.json").read_text(encoding="utf-8"))["questions"]
     if args.only:
@@ -217,7 +223,8 @@ def main() -> None:
         results = previous.get("results", [])
         print(f"resuming {json_path.name}: {len(results)} answers already done", flush=True)
     else:
-        json_path = out / f"{datetime.now(TZ):%Y%m%d-%H%M}.json"
+        tag = re.sub(r"[^A-Za-z0-9.]+", "-", args.model)   # several models in one session: one file each
+        json_path = out / f"{datetime.now(TZ):%Y%m%d-%H%M}-{tag}.json"
         results = []
     state = {"retrieval": None, "results": results}
 
@@ -235,7 +242,7 @@ def main() -> None:
         save(results)
         print(f"answers are saved after each one to {json_path}", flush=True)
         if not args.retrieval_only:
-            results = run_answers(client, questions, args.modes.split(","), args.model, results, save)
+            results = run_answers(client, questions, args.modes.split(","), args.model, results, save, think)
 
     save(results)
     stamp = json_path.stem
