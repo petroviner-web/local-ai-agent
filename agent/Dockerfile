@@ -1,6 +1,6 @@
 # Image for our own agent app.
 # "slim" = small Debian base with Python, without compilers and docs we do not need.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Do not write .pyc files and print logs immediately (no buffering), so `docker compose logs` is live.
 ENV PYTHONDONTWRITEBYTECODE=1 \
